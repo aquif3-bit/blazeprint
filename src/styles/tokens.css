@@ -1,0 +1,32 @@
+:root {
+  /* Brand Blues */
+  --bp-primary-blue: #2457E6;
+  --bp-deep-blue: #183B9A;
+  --bp-hero-navy: #0F2B6B;
+  --bp-bright-blue: #4D8BFF;
+
+  /* Brand Highlights */
+  --bp-accent-yellow: #FFC928;
+  --bp-accent-amber: #F59E0B;
+  --bp-soft-yellow: #FFF5CC;
+
+  /* Surfaces */
+  --bp-bg: #FFFFFF;
+  --bp-bg-secondary: #F5F8FF;
+  --bp-card: #FFFFFF;
+  --bp-border: #E7ECF4;
+
+  /* Text */
+  --bp-text: #19243A;
+  --bp-text-secondary: #718096;
+
+  /* Semantic & Document Accents */
+  --bp-success: #16A36A;
+  --bp-error: #E5484D;
+  --bp-purple: #8757E8;
+  --bp-green: #20B58A;
+
+  /* Geometry */
+  --bp-radius-card: 20px;
+  --bp-radius-pill: 9999px;
+}
