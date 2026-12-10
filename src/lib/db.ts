@@ -11,11 +11,19 @@ export function getDbPool(): Pool | null {
   if (!conn) return null;
 
   if (!globalPool) {
+    const isLocal = conn.includes("localhost") || conn.includes("127.0.0.1");
+    let cleanConn = conn;
+    try {
+      const parsed = new URL(conn);
+      parsed.searchParams.delete("sslmode");
+      cleanConn = parsed.toString();
+    } catch {
+      cleanConn = conn.replace(/[?&]sslmode=[^&]*/gi, "");
+    }
+
     globalPool = new Pool({
-      connectionString: conn,
-      ssl: conn.includes("localhost") || conn.includes("127.0.0.1")
-        ? undefined
-        : { rejectUnauthorized: false },
+      connectionString: cleanConn,
+      ssl: isLocal ? undefined : { rejectUnauthorized: false },
       max: 3,
       idleTimeoutMillis: 15_000,
       connectionTimeoutMillis: 10_000,
