@@ -51,14 +51,17 @@ export async function GET() {
     }
 
     const row = result.rows[0];
-    return NextResponse.json({
-      ok: true,
-      configured: true,
-      initialized: true,
-      version: Number(row.version),
-      updatedAt: row.updated_at,
-      state: row.data,
-    });
+    return NextResponse.json(
+      {
+        ok: true,
+        configured: true,
+        initialized: true,
+        version: Number(row.version),
+        updatedAt: row.updated_at,
+        state: row.data,
+      },
+      { headers: { "Cache-Control": "no-store, no-cache, must-revalidate" } }
+    );
   } catch (err) {
     const message = err instanceof Error ? err.message : "Database read error";
     return NextResponse.json({ ok: false, configured: true, error: message }, { status: 500 });
