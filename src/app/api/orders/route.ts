@@ -58,6 +58,10 @@ export async function POST(req: Request) {
   const tokenHash = crypto.createHash("sha256").update(rawToken).digest("hex");
   const orderNumber = `MNT-${new Date().getFullYear()}-${crypto.randomInt(100000, 999999)}`;
 
+  const settings = Array.isArray(shop.shop_settings) ? shop.shop_settings[0] : shop.shop_settings;
+  const defaultPrintMode =
+    (settings as { default_print_mode?: string } | null | undefined)?.default_print_mode ?? "automatic";
+
   const { data: order, error: insertErr } = await supabase
     .from("orders")
     .insert({
@@ -70,7 +74,7 @@ export async function POST(req: Request) {
       total_paise: pricing.totalPaise,
       payment_status: pricing.totalPaise === 0 ? "paid" : "pending",
       order_status: pricing.totalPaise === 0 ? "queued" : "awaiting_payment",
-      print_mode: shop.shop_settings?.default_print_mode ?? "automatic",
+      print_mode: defaultPrintMode,
     })
     .select("id, order_number, total_paise, payment_status, order_status")
     .single();
