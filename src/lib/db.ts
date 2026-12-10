@@ -1,0 +1,66 @@
+import { Pool } from "pg";
+
+let globalPool: Pool | null = null;
+let schemaInitialized = false;
+
+export function getDbPool(): Pool | null {
+  const conn =
+    process.env.POSTGRES_URL_NON_POOLING ||
+    process.env.POSTGRES_URL ||
+    process.env.DATABASE_URL;
+  if (!conn) return null;
+
+  if (!globalPool) {
+    globalPool = new Pool({
+      connectionString: conn,
+      ssl: conn.includes("localhost") || conn.includes("127.0.0.1")
+        ? undefined
+        : { rejectUnauthorized: false },
+      max: 3,
+      idleTimeoutMillis: 15_000,
+      connectionTimeoutMillis: 10_000,
+    });
+  }
+  return globalPool;
+}
+
+export async function ensureDatabaseSchema(pool: Pool): Promise<void> {
+  if (schemaInitialized) return;
+
+  await pool.query(`
+    create extension if not exists "pgcrypto";
+
+    create table if not exists public.blaze_platform_state (
+      id text primary key,
+      data jsonb not null,
+      version bigint not null default 1,
+      updated_at timestamptz not null default now()
+    );
+
+    create table if not exists public.shops (
+      id uuid primary key default gen_random_uuid(),
+      name text not null,
+      slug text not null unique,
+      logo_url text,
+      description text,
+      welcome_title text not null default 'Welcome!',
+      welcome_message text not null default 'Upload your documents and get your prints in minutes.',
+      phone text,
+      email text,
+      address text,
+      operating_hours text default '9:00 AM - 9:00 PM',
+      status text not null default 'active',
+      currency text not null default 'INR',
+      timezone text not null default 'Asia/Kolkata',
+      primary_color text not null default '#2457E6',
+      secondary_color text not null default '#FFC928',
+      upi_id text,
+      upi_payee_name text,
+      custom_qr_url text,
+      created_at timestamptz not null default now(),
+      updated_at timestamptz not null default now()
+    );
+  `);
+
+  schemaInitialized = true;
+}

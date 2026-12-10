@@ -14,12 +14,14 @@
     "lucide-react": "^0.500.0",
     "next": "^16.0.0",
     "pdf-lib": "^1.17.1",
+    "pg": "^8.13.1",
     "qrcode": "^1.5.4",
     "react": "^19.0.0",
     "react-dom": "^19.0.0"
   },
   "devDependencies": {
     "@types/node": "^22.0.0",
+    "@types/pg": "^8.11.10",
     "@types/qrcode": "^1.5.5",
     "@types/react": "^19.0.0",
     "tailwindcss": "^4.0.0",
