@@ -957,21 +957,24 @@
                       <strong>Why PhonePe sometimes declines P2P links:</strong> PhonePe blocks unverified web UPI deep-links to personal handles for security. Tap <strong>Copy UPI ID</strong>, <strong>Copy Number</strong>, or choose another UPI app below (Google Pay / Samsung Pay / BHIM / CRED), then paste your 12-digit UTR/Ref ID or choose <strong>Pay In-Store</strong>.
                     </div>
                   </div>
+                  <button type="button" id="upi-gateway-pay-btn" onclick="startVerifiedGatewayPayment('AUTO')" class="hidden bp-btn-primary w-full text-xs sm:text-sm font-extrabold shadow-sm">
+                    Pay Instantly via Verified UPI Gateway (PhonePe / GPay / Paytm / Samsung / Amazon Pay) &rarr;
+                  </button>
                   <div id="mobile-upi-apps-section" class="space-y-1.5">
                     <div class="text-[11px] font-bold text-[#19243A] flex items-center justify-between gap-2">
-                      <span>Installed Payment Apps on Device</span>
+                      <span>Choose UPI App on Your Device</span>
                       <span id="device-upi-badge" class="text-[10px] text-[#2457E6] font-semibold">Auto-detected</span>
                     </div>
                     <a id="upi-system-chooser" href="#" onclick="simulateUpiLaunch('Any Installed UPI App', event)" class="bp-touch w-full rounded-xl bg-[#FFC928] text-[#19243A] font-extrabold text-xs flex items-center justify-center gap-1.5 px-3 shadow-sm">
-                      Open Device UPI Picker (All Installed Apps) &rarr;
+                      Open All Installed UPI Apps (Auto Chooser) &rarr;
                     </a>
                     <div id="upi-app-buttons-grid" class="grid grid-cols-2 sm:grid-cols-3 gap-1.5 text-xs font-bold">
                       <a id="upi-gpay" href="#" onclick="simulateUpiLaunch('Google Pay', event)" class="bp-touch rounded-xl border border-[#E7ECF4] bg-[#F5F8FF] hover:border-[#2457E6] flex items-center justify-center text-[#19243A]">Google Pay</a>
                       <a id="upi-paytm" href="#" onclick="simulateUpiLaunch('Paytm', event)" class="bp-touch rounded-xl border border-[#E7ECF4] bg-[#F5F8FF] hover:border-[#2457E6] flex items-center justify-center text-[#19243A]">Paytm</a>
-                      <a id="upi-samsung" href="#" onclick="simulateUpiLaunch('Samsung Pay', event)" class="bp-touch rounded-xl border border-[#E7ECF4] bg-[#F5F8FF] hover:border-[#2457E6] flex items-center justify-center text-[#19243A]">Samsung Pay</a>
-                      <a id="upi-bhim" href="#" onclick="simulateUpiLaunch('BHIM UPI', event)" class="bp-touch rounded-xl border border-[#E7ECF4] bg-[#F5F8FF] hover:border-[#2457E6] flex items-center justify-center text-[#19243A]">BHIM / CRED</a>
-                      <a id="upi-amazon" href="#" onclick="simulateUpiLaunch('Amazon Pay', event)" class="bp-touch rounded-xl border border-[#E7ECF4] bg-[#F5F8FF] hover:border-[#2457E6] flex items-center justify-center text-[#19243A]">Amazon Pay</a>
                       <a id="upi-phonepe" href="#" onclick="simulateUpiLaunch('PhonePe', event)" class="bp-touch rounded-xl border border-[#E7ECF4] bg-[#F5F8FF] hover:border-[#2457E6] flex items-center justify-center text-[#19243A]">PhonePe</a>
+                      <a id="upi-samsung" href="#" onclick="simulateUpiLaunch('Samsung Pay', event)" class="bp-touch rounded-xl border border-[#E7ECF4] bg-[#F5F8FF] hover:border-[#2457E6] flex items-center justify-center text-[#19243A]">Samsung Pay</a>
+                      <a id="upi-amazon" href="#" onclick="simulateUpiLaunch('Amazon Pay', event)" class="bp-touch rounded-xl border border-[#E7ECF4] bg-[#F5F8FF] hover:border-[#2457E6] flex items-center justify-center text-[#19243A]">Amazon Pay</a>
+                      <a id="upi-bhim" href="#" onclick="simulateUpiLaunch('BHIM / Others', event)" class="bp-touch rounded-xl border border-[#E7ECF4] bg-[#F5F8FF] hover:border-[#2457E6] flex items-center justify-center text-[#19243A]">BHIM / CRED / Others</a>
                     </div>
                   </div>
                   <div id="upi-return-note" class="hidden rounded-xl bg-[#F5F8FF] border border-[#2457E6]/30 px-3 py-2 text-[11px] font-semibold text-[#183B9A]"></div>
@@ -3577,14 +3580,198 @@
       img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(xml);
     }
 
-    function simulateUpiLaunch(app, e) {
+    async function fetchGatewayStatus() {
+      try {
+        const res = await fetch("/api/payments/gateway?t=" + Date.now(), { cache: "no-store" });
+        const data = await res.json().catch(() => ({}));
+        if (res.ok && data.ok) {
+          state.gateway = data;
+          const gwBtn = document.getElementById("upi-gateway-pay-btn");
+          if (gwBtn) gwBtn.classList.toggle("hidden", !data.configured);
+        }
+      } catch {}
+    }
+
+    function loadScriptOnce(src) {
+      return new Promise((resolve) => {
+        if (document.querySelector(`script[src="${src}"]`)) return resolve(true);
+        const s = document.createElement("script");
+        s.src = src;
+        s.onload = () => resolve(true);
+        s.onerror = () => resolve(false);
+        document.head.appendChild(s);
+      });
+    }
+
+    async function startVerifiedGatewayPayment(preferredApp) {
+      if (!state.docs.length) {
+        document.getElementById("track-timeline").innerHTML = `<span class="font-bold text-[#E5484D]">Please upload a document or photo first.</span>`;
+        return false;
+      }
+      const shop = getShop();
+      const { total, lines } = calcOrder();
+      const totalPagesCount = (lines || []).reduce((sum, l) => sum + Number(l.pages || 1), 0) || Math.max(1, state.docs.length);
+      const totalCopiesCount = state.docs.reduce((sum, d) => sum + Math.max(1, Number(d.copies || 1)), 0) || 1;
+      const hasPassport = state.docs.some(d => d.isPassportPhoto);
+      const hasColor = state.docs.some(d => d.color === "color" && !d.isPassportPhoto);
+      const printType = hasPassport ? "Passport Photo" : (hasColor ? "A4 Colour" : "A4 B&W");
+      const routes = shop.printerRoutes || {};
+      const targetPrinter = hasPassport ? (routes.passport || "Photo Printer") : (hasColor ? (routes.color || "Colour Printer") : (routes.bw || "B&W Printer"));
+      const filesSummary = state.docs.map(d => d.isPassportPhoto ? `${d.name} (${d.paperType || "Premium Glossy"})` : d.name).join(", ");
+
+      try {
+        const sessRes = await fetch("/api/payments/gateway", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ action: "create_session", shopSlug: shop.slug, amountInr: total, preferredApp })
+        });
+        const sess = await sessRes.json().catch(() => ({}));
+        if (!sessRes.ok || !sess.configured) return false;
+
+        if (sess.provider === "phonepe" && sess.redirectUrl) {
+          const payloadPages = await rasterizeDocsToPayloadPages();
+          try {
+            sessionStorage.setItem("blaze_pending_pg_order", JSON.stringify({
+              shopSlug: shop.slug, filesSummary, amountInr: total, isPassportPhoto: hasPassport,
+              targetPrinter, hasColor, pagesCount: totalPagesCount, copiesCount: totalCopiesCount,
+              printType, sheetCount: Math.max(1, totalPagesCount), couponCode: state.appliedCoupon?.code || undefined,
+              payloadPages
+            }));
+          } catch {}
+          document.getElementById("track-timeline").innerHTML = `<span class="font-bold text-[#2457E6]">Redirecting to verified PhonePe Checkout... You will automatically return here upon confirmation or decline.</span>`;
+          window.location.href = sess.redirectUrl;
+          return true;
+        }
+
+        if (sess.provider === "razorpay" && sess.orderId && sess.keyId) {
+          const loaded = await loadScriptOnce("https://checkout.razorpay.com/v1/checkout.js");
+          if (!loaded || !window.Razorpay) {
+            markUpiReturnedDeclined("Razorpay", "Could not load gateway checkout script.");
+            return true;
+          }
+          const rzp = new window.Razorpay({
+            key: sess.keyId,
+            amount: sess.amountPaise,
+            currency: "INR",
+            name: shop.name,
+            description: `Blaze Print — ${filesSummary.slice(0, 60)}`,
+            order_id: sess.orderId,
+            theme: { color: "#2457E6" },
+            config: {
+              display: {
+                blocks: {
+                  upi_block: { name: "Pay via UPI Apps", instruments: [{ method: "upi" }] }
+                },
+                sequence: ["block.upi_block"],
+                preferences: { show_default_blocks: true }
+              }
+            },
+            handler: async (resp) => {
+              await completeOrder("UPI", {
+                pgProvider: "razorpay",
+                pgOrderId: resp.razorpay_order_id,
+                pgPaymentId: resp.razorpay_payment_id,
+                pgSignature: resp.razorpay_signature
+              });
+            },
+            modal: {
+              ondismiss: () => {
+                markUpiReturnedDeclined(preferredApp || "UPI Gateway", "Payment cancelled or not confirmed before returning.");
+              }
+            }
+          });
+          rzp.on("payment.failed", (resp) => {
+            markUpiReturnedDeclined(preferredApp || "UPI Gateway", resp?.error?.description || "Payment declined by bank/UPI app.");
+          });
+          rzp.open();
+          return true;
+        }
+      } catch (err) {
+        markUpiReturnedDeclined("Gateway", err?.message || "Payment gateway error.");
+        return true;
+      }
+      return false;
+    }
+
+    async function handleGatewayReturnCallback() {
+      const p = new URLSearchParams(window.location.search);
+      if (p.get("pg_provider") !== "phonepe" || !p.get("pg_txn")) return;
+      const txnId = p.get("pg_txn");
+      const cleanUrl = window.location.pathname;
+      try { window.history.replaceState({}, "", cleanUrl); } catch {}
+
+      let pending = null;
+      try {
+        const raw = sessionStorage.getItem("blaze_pending_pg_order");
+        if (raw) pending = JSON.parse(raw);
+        sessionStorage.removeItem("blaze_pending_pg_order");
+      } catch {}
+
+      try {
+        const res = await fetch(`/api/payments/gateway?action=verify_phonepe&transactionId=${encodeURIComponent(txnId)}&t=${Date.now()}`, { cache: "no-store" });
+        const data = await res.json().catch(() => ({}));
+        if (res.ok && data.status === "CONFIRMED" && pending) {
+          const ordRes = await fetch("/api/orders", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              action: "create",
+              method: "UPI",
+              upiApp: "PhonePe PG",
+              pgProvider: "phonepe",
+              pgTransactionId: txnId,
+              ...pending
+            })
+          });
+          const ordData = await ordRes.json().catch(() => ({}));
+          if (ordRes.ok && ordData.order) {
+            state.lastPaidOrder = ordData.order;
+            state.orders.unshift(ordData.order);
+            if (ordData.tx) state.transactions.unshift(ordData.tx);
+            document.getElementById("track-order-id").textContent = ordData.order.number;
+            document.getElementById("track-timeline").innerHTML = `<div class="rounded-xl bg-[#16A36A]/10 border border-[#16A36A]/30 px-3 py-2 font-bold text-[#16A36A]">Payment Confirmed Automatically (Ref: ${escapeXml(data.providerRef || txnId)}) &rarr; Printing Released!</div>`;
+            startCustomerOrderStatusPoll(ordData.order.number, pending.shopSlug);
+            renderShopDashboard();
+            return;
+          }
+        }
+        markUpiReturnedDeclined("PhonePe", data.reason || "Payment was not confirmed (Declined / Cancelled).");
+      } catch {
+        markUpiReturnedDeclined("PhonePe", "Could not confirm payment status upon return — marked Declined.");
+      }
+    }
+
+    function markUpiReturnedDeclined(app, reasonText) {
+      state.pendingUpiApp = null;
+      const errBox = document.getElementById("payment-error-box");
+      if (errBox) {
+        errBox.classList.remove("hidden");
+        const msgDiv = errBox.querySelector("div");
+        if (msgDiv) {
+          msgDiv.innerHTML = `<strong>Payment Declined (${escapeXml(app || "UPI App")}):</strong> ${escapeXml(reasonText || "Not confirmed.")} Try an alternate app below (Google Pay, Paytm, Samsung Pay, Amazon Pay) or tap Copy UPI ID / Pay In-Store.`;
+        }
+      }
+      const note = document.getElementById("upi-return-note");
+      if (note) {
+        note.classList.remove("hidden");
+        note.innerHTML = `<span class="text-[#E5484D] font-bold">Status: Declined / Not Confirmed. Your uploaded files are safe &mdash; pick another payment option or Pay In-Store.</span>`;
+      }
+      document.getElementById("track-timeline").innerHTML = `<span class="font-bold text-[#E5484D]">Payment Declined (${escapeXml(app || "UPI")}) — documents preserved. Retry with another app or Pay In-Store.</span>`;
+      handlePaymentFailure();
+    }
+
+    async function simulateUpiLaunch(app, e) {
       e.preventDefault();
+      if (state.gateway?.configured) {
+        const started = await startVerifiedGatewayPayment(app);
+        if (started) return;
+      }
       state.pendingUpiApp = app;
       document.getElementById("payment-error-box").classList.add("hidden");
       const note = document.getElementById("upi-return-note");
       note.classList.remove("hidden");
-      note.textContent = `Opening ${app} for ${getShop().upiId}... Complete payment and return to this browser tab to print.`;
-      document.getElementById("track-timeline").textContent = `Awaiting return from ${app} app (return redirect active)...`;
+      note.textContent = `Opening ${app} for ${getShop().upiId}... Complete payment and return to this page to confirm or mark declined.`;
+      document.getElementById("track-timeline").textContent = `Awaiting return from ${app} app (auto-return listener active)...`;
       const targetHref = e.currentTarget.getAttribute("href");
       const isLocal = window.location.hostname === "127.0.0.1" || window.location.hostname === "localhost";
       if (targetHref && targetHref !== "#" && !isLocal && !navigator.webdriver) {
@@ -3592,17 +3779,27 @@
       }
     }
 
-    document.addEventListener("visibilitychange", () => {
+    function handleReturnFromUpiApp() {
       if (!document.hidden && state.pendingUpiApp) {
         const app = state.pendingUpiApp;
         state.pendingUpiApp = null;
         const note = document.getElementById("upi-return-note");
         if (note) {
           note.classList.remove("hidden");
-          note.textContent = `Returned from ${app}! Click "Verify UPI Payment & Print Order" to release your print.`;
+          note.innerHTML = `
+            <div class="space-y-1.5">
+              <div><strong>Returned from ${escapeXml(app)}:</strong> Did your payment succeed?</div>
+              <div class="flex flex-wrap gap-1.5">
+                <button type="button" onclick="document.getElementById('upi-utr-input')?.focus()" class="px-2.5 py-1 rounded-full bg-[#16A36A] text-white font-bold text-[10px]">Confirmed &mdash; Enter 12-Digit UTR</button>
+                <button type="button" onclick="markUpiReturnedDeclined('${escapeXml(app)}','Declined or cancelled in payment app.')" class="px-2.5 py-1 rounded-full bg-[#E5484D] text-white font-bold text-[10px]">No / Declined</button>
+              </div>
+            </div>`;
         }
       }
-    });
+    }
+    document.addEventListener("visibilitychange", handleReturnFromUpiApp);
+    window.addEventListener("pageshow", handleReturnFromUpiApp);
+    window.addEventListener("focus", handleReturnFromUpiApp);
 
     async function handlePaymentFailure() {
       const shop = getShop();
@@ -3775,7 +3972,7 @@
       }, 2500);
     }
 
-    async function completeOrder(method) {
+    async function completeOrder(method, pgVerify) {
       unlockAudio();
       const shop = getShop();
       if (!state.docs.length) {
@@ -3790,8 +3987,8 @@
         document.getElementById("track-timeline").innerHTML = `<span class="font-bold text-[#E5484D]">Order blocked: ${shop.name} printer / Blaze Print Bridge is currently offline.</span>`;
         return;
       }
-      let utrClean = "";
-      if (method === "UPI") {
+      let utrClean = pgVerify?.pgPaymentId || "";
+      if (method === "UPI" && !pgVerify?.pgProvider) {
         const utrEl = document.getElementById("upi-utr-input");
         utrClean = (utrEl ? utrEl.value : "").trim().replace(/\s+/g, "");
         if (!/^[a-zA-Z0-9]{10,28}$/.test(utrClean)) {
@@ -3848,6 +4045,7 @@
             printType,
             sheetCount: Math.max(1, totalPagesCount),
             couponCode: state.appliedCoupon?.code || undefined,
+            ...(pgVerify || {}),
             payloadPages
           })
         });
@@ -4258,7 +4456,11 @@
       document.getElementById("pay-amt-label").innerHTML = `&#8377;${total}`;
       document.getElementById("pay-upi-id").textContent = shop.upiId;
       const cleanAmt = Number(total || 0).toFixed(2).replace(/\.00$/, "");
-      const upiDeepQuery = `pa=${encodeURIComponent(shop.upiId)}&pn=${encodeURIComponent(shop.name)}&am=${encodeURIComponent(cleanAmt)}&cu=INR&tn=${encodeURIComponent("Blaze Print Order")}`;
+      if (!state.checkoutTrRef) {
+        state.checkoutTrRef = `BLZ${Date.now()}${Math.floor(100 + Math.random() * 899)}`;
+      }
+      const fallbackUrlEnc = encodeURIComponent(window.location.href);
+      const upiDeepQuery = `pa=${encodeURIComponent(shop.upiId)}&pn=${encodeURIComponent(shop.name)}&tr=${encodeURIComponent(state.checkoutTrRef)}&tn=${encodeURIComponent("Blaze Print Order")}&am=${encodeURIComponent(cleanAmt)}&cu=INR`;
       const upiRawUri = `upi://pay?${upiDeepQuery}`;
       const qrBoxEl = document.getElementById("checkout-upi-qr");
       if (qrBoxEl) qrBoxEl.innerHTML = buildRealQrSvgString(upiRawUri, 84);
@@ -4281,26 +4483,26 @@
       if (samsungBtn) samsungBtn.classList.toggle("hidden", isIOS);
 
       const chooserHref = isAndroid
-        ? `intent://pay?${upiDeepQuery}#Intent;scheme=upi;S.browser_fallback_url=${encodeURIComponent(window.location.href)};end`
+        ? `intent://pay?${upiDeepQuery}#Intent;scheme=upi;S.browser_fallback_url=${fallbackUrlEnc};end`
         : upiRawUri;
       const samsungHref = isAndroid
-        ? `intent://pay?${upiDeepQuery}#Intent;scheme=upi;package=com.samsung.android.spay;end`
+        ? `intent://pay?${upiDeepQuery}#Intent;scheme=upi;package=com.samsung.android.spay;S.browser_fallback_url=${fallbackUrlEnc};end`
         : upiRawUri;
       const paytmHref = isAndroid
-        ? `intent://pay?${upiDeepQuery}#Intent;scheme=upi;package=net.one97.paytm;end`
-        : `paytmmp://upi/pay?${upiDeepQuery}`;
+        ? `intent://pay?${upiDeepQuery}#Intent;scheme=paytmmp;package=net.one97.paytm;S.browser_fallback_url=${fallbackUrlEnc};end`
+        : `paytmmp://pay?${upiDeepQuery}`;
       const bhimHref = isAndroid
-        ? `intent://pay?${upiDeepQuery}#Intent;scheme=upi;package=in.org.npci.upiapp;end`
-        : upiRawUri;
+        ? `intent://pay?${upiDeepQuery}#Intent;scheme=upi;package=in.org.npci.upiapp;S.browser_fallback_url=${fallbackUrlEnc};end`
+        : `bhim://upi/pay?${upiDeepQuery}`;
       const amazonHref = isAndroid
-        ? `intent://pay?${upiDeepQuery}#Intent;scheme=upi;package=in.amazon.mShop.android.shopping;end`
+        ? `intent://pay?${upiDeepQuery}#Intent;scheme=upi;package=in.amazon.mShop.android.shopping;S.browser_fallback_url=${fallbackUrlEnc};end`
         : upiRawUri;
       const phonepeHref = isAndroid
-        ? `intent://pay?${upiDeepQuery}#Intent;scheme=upi;package=com.phonepe.app;end`
+        ? `intent://pay?${upiDeepQuery}#Intent;scheme=upi;package=com.phonepe.app;S.browser_fallback_url=${fallbackUrlEnc};end`
         : `phonepe://pay?${upiDeepQuery}`;
       const gpayHref = isAndroid
-        ? `intent://upi/pay?${upiDeepQuery}#Intent;scheme=tez;package=com.google.android.apps.nbu.paisa.user;end`
-        : `tez://upi/pay?${upiDeepQuery}`;
+        ? `intent://upi/pay?${upiDeepQuery}#Intent;scheme=tez;package=com.google.android.apps.nbu.paisa.user;S.browser_fallback_url=${fallbackUrlEnc};end`
+        : `gpay://upi/pay?${upiDeepQuery}`;
 
       const setHref = (id, h) => { const el = document.getElementById(id); if (el) el.href = h; };
       setHref("upi-system-chooser", chooserHref);
@@ -6765,6 +6967,8 @@ if (Get-Command Get-Printer -ErrorAction SilentlyContinue) { Get-Printer | Selec
     }
     renderAll(true);
     pullStateFromServer();
+    fetchGatewayStatus();
+    handleGatewayReturnCallback();
 
     // Real-time multi-device sync, live storefront presence, and new-job alert polling
     setInterval(() => {

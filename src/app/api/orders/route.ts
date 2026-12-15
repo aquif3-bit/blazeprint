@@ -4,6 +4,7 @@ import { ensureDatabaseSchema, getDbPool } from "@/lib/db";
 import { createSupabaseAdminClient } from "@/lib/supabase/server";
 import { getSeedPlatformState, normalizePlatformState } from "@/lib/auth";
 import { calculateOrderPricing, type DocumentPrintSpec } from "@/lib/pricing";
+import { verifyPhonePeTransactionStatus, verifyRazorpaySignature } from "@/lib/payment-gateway";
 
 export const dynamic = "force-dynamic";
 
@@ -51,6 +52,11 @@ export async function POST(req: Request) {
       copiesCount?: number;
       printType?: string;
       couponCode?: string;
+      pgProvider?: "razorpay" | "phonepe";
+      pgOrderId?: string;
+      pgPaymentId?: string;
+      pgSignature?: string;
+      pgTransactionId?: string;
       docs?: DocumentPrintSpec[];
       payloadPages?: Array<{ dataUrl: string; color?: string; paperSize?: string; orientation?: string }>;
     };
@@ -311,8 +317,34 @@ export async function POST(req: Request) {
       }
 
       const isInStore = body.method === "IN_STORE" || body.method === "CASH";
-      const utrClean = String(body.utrNumber || "").trim();
-      const hasValidUtr = /^[A-Za-z0-9]{10,28}$/.test(utrClean);
+      let utrClean = String(body.utrNumber || "").trim();
+      let hasValidUtr = /^[A-Za-z0-9]{10,28}$/.test(utrClean);
+
+      if (body.pgProvider === "razorpay") {
+        const sigOk = verifyRazorpaySignature(
+          String(body.pgOrderId || ""),
+          String(body.pgPaymentId || ""),
+          String(body.pgSignature || "")
+        );
+        if (!sigOk) {
+          return NextResponse.json(
+            { ok: false, error: "Gateway payment declined: invalid verification signature." },
+            { status: 400 }
+          );
+        }
+        utrClean = String(body.pgPaymentId || utrClean);
+        hasValidUtr = Boolean(utrClean);
+      } else if (body.pgProvider === "phonepe") {
+        const ppStatus = await verifyPhonePeTransactionStatus(String(body.pgTransactionId || ""));
+        if (ppStatus.status !== "CONFIRMED") {
+          return NextResponse.json(
+            { ok: false, error: ppStatus.reason || "PhonePe payment declined or not confirmed." },
+            { status: 400 }
+          );
+        }
+        utrClean = String(ppStatus.providerRef || body.pgTransactionId || utrClean);
+        hasValidUtr = Boolean(utrClean);
+      }
 
       if (total > 0 && !isInStore && body.method === "UPI" && !hasValidUtr) {
         return NextResponse.json(
