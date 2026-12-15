@@ -90,11 +90,14 @@ export async function POST(req: Request) {
         }
         existing.status = "Failed (Retry Needed)";
         existing.errorReason = (body.reason || "Printer did not receive or complete print job.").slice(0, 180);
-        current.auditLogs.unshift({
-          time: nowTime,
-          actor: "Print Monitor",
-          detail: `Order ${existing.number} on /${shop.slug} marked Failed (${existing.errorReason}).`,
-        });
+        current.auditLogs = [
+          {
+            time: nowTime,
+            actor: "Print Monitor",
+            detail: `Order ${existing.number} on /${shop.slug} marked Failed (${existing.errorReason}).`,
+          },
+          ...(current.auditLogs || []),
+        ].slice(0, 80);
         await pool.query(
           `
           insert into public.blaze_platform_state (id, data, version, updated_at)
@@ -167,11 +170,14 @@ export async function POST(req: Request) {
         };
         current.transactions.unshift(retryTx);
         current.transactions = current.transactions.slice(0, 300);
-        current.auditLogs.unshift({
-          time: nowTime,
-          actor: shop.name,
-          detail: `Retried print job ${existing.number} on /${shop.slug} -> ${existing.targetPrinter || "Default"} (Attempt #${existing.retryCount}).`,
-        });
+        current.auditLogs = [
+          {
+            time: nowTime,
+            actor: shop.name,
+            detail: `Retried print job ${existing.number} on /${shop.slug} -> ${existing.targetPrinter || "Default"} (Attempt #${existing.retryCount}).`,
+          },
+          ...(current.auditLogs || []),
+        ].slice(0, 80);
 
         await pool.query(
           `
