@@ -106,13 +106,13 @@ if not exist "%INSTALL_DIR%" mkdir "%INSTALL_DIR%"
   echo if ($printers.Count -eq 0^) { Write-Host "  (No physical printer queue found yet - Connect USB/Wi-Fi printer)" -ForegroundColor Yellow }
   echo else { $printers ^| ForEach-Object { Write-Host "  - $_" } }
   echo if (Get-Command winget -ErrorAction SilentlyContinue^) {
-  echo   Write-Host "`nChecking optional silent PDF/Office plugins via winget..." -ForegroundColor Cyan
+  echo   Write-Host "\`nChecking optional silent PDF/Office plugins via winget..." -ForegroundColor Cyan
   echo   if (-not (Test-Path "$env:LOCALAPPDATA\\SumatraPDF\\SumatraPDF.exe"^) -and -not (Test-Path "$env:ProgramFiles\\SumatraPDF\\SumatraPDF.exe"^)^) {
   echo     Write-Host "Installing SumatraPDF for instant silent spooling..."
   echo     winget install SumatraPDF.SumatraPDF --accept-source-agreements --accept-package-agreements --silent
   echo   }
   echo } else {
-  echo   Write-Host "`nLegacy Windows mode detected (Win 7/8/Server): Using built-in .NET/Win32 print spooler fallback." -ForegroundColor Gray
+  echo   Write-Host "\`nLegacy Windows mode detected (Win 7/8/Server): Using built-in .NET/Win32 print spooler fallback." -ForegroundColor Gray
   echo }
   echo $cfg = @{
   echo   apiUrl = $env:API_URL
@@ -136,9 +136,9 @@ if not exist "%INSTALL_DIR%" mkdir "%INSTALL_DIR%"
   echo } ^| ConvertTo-Json -Depth 3
   echo try {
   echo   $resp = Invoke-RestMethod -Uri "$($env:API_URL)/api/bridge/heartbeat" -Method Post -ContentType "application/json" -Body $payload -TimeoutSec 15
-  echo   Write-Host "`n[SYNCED] Storefront is now Printer Online! ($($resp.detectedPrinters.Count) printer(s) synced)" -ForegroundColor Green
+  echo   Write-Host "\`n[SYNCED] Storefront is now Printer Online! ($($resp.detectedPrinters.Count) printer(s) synced)" -ForegroundColor Green
   echo } catch {
-  echo   Write-Host "`n[WARN] Heartbeat sync error: $($_.Exception.Message)" -ForegroundColor Red
+  echo   Write-Host "\`n[WARN] Heartbeat sync error: $($_.Exception.Message)" -ForegroundColor Red
   echo }
 )
 
