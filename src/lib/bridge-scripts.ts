@@ -113,12 +113,15 @@ function Invoke-ApiJson($url, $method, $payload) {
 }
 
 function Send-BridgeHeartbeat($onlineFlag, $printers, $bwName, $colorName, $passportName) {
+  $statusStr = $(if ($onlineFlag) { "online" } else { "offline" })
   $body = @{
     shopSlug = $ShopSlug
     pairingCode = $PairingCode
+    status = $statusStr
     online = [bool]$onlineFlag
     pcName = $env:COMPUTERNAME
     os = [System.Environment]::OSVersion.VersionString
+    printers = $printers
     detectedPrinters = $printers
     printerRoutes = @{
       bw = $bwName
@@ -127,10 +130,38 @@ function Send-BridgeHeartbeat($onlineFlag, $printers, $bwName, $colorName, $pass
     }
   }
   try {
-    Invoke-ApiJson ($ApiUrl + "/api/bridge") "POST" $body | Out-Null
+    Invoke-ApiJson ($ApiUrl + "/api/bridge/heartbeat") "POST" $body | Out-Null
     return $true
   } catch {
     return $false
+  }
+}
+
+function Print-ImageToWindowsSpooler($imgPath, $printerName, $isColor, $isLandscape, $copies) {
+  Add-Type -AssemblyName System.Drawing
+  $doc = New-Object System.Drawing.Printing.PrintDocument
+  if ($printerName) { $doc.PrinterSettings.PrinterName = $printerName }
+  $doc.PrinterSettings.Copies = [int]([Math]::Max(1, $copies))
+  $doc.DefaultPageSettings.Color = [bool]$isColor
+  $doc.DefaultPageSettings.Landscape = [bool]$isLandscape
+  $img = [System.Drawing.Image]::FromFile($imgPath)
+  $handler = [System.Drawing.Printing.PrintPageEventHandler]{
+    param($sender, $ev)
+    $bounds = $ev.PageBounds
+    $scale = [Math]::Min($bounds.Width / $img.Width, $bounds.Height / $img.Height)
+    $w = [int]($img.Width * $scale)
+    $h = [int]($img.Height * $scale)
+    $x = [int](($bounds.Width - $w) / 2)
+    $y = [int](($bounds.Height - $h) / 2)
+    $ev.Graphics.DrawImage($img, $x, $y, $w, $h)
+    $ev.HasMorePages = $false
+  }
+  $doc.add_PrintPage($handler)
+  try {
+    $doc.Print()
+  } finally {
+    $img.Dispose()
+    $doc.Dispose()
   }
 }
 
@@ -150,14 +181,27 @@ function Dispatch-JobToPrinter($job, $bwName, $colorName, $passportName) {
   $summary = ("Blaze Print Order #" + $job.number + " | Shop: " + $ShopSlug + " | Items: " + $job.files + " | Printer: " + $target)
   Write-BridgeLog ("DISPATCH " + $summary)
   try {
-    if ($target) {
-      $jobTmp = Join-Path $WorkDir ("job-" + ($job.number -replace '[^A-Za-z0-9_-]', '') + ".txt")
-      $receiptText = "BLAZE PRINT DISPATCH\`r\`nOrder: " + $job.number + "\`r\`nShop: " + $ShopName + "\`r\`nFiles: " + $job.files + "\`r\`nTarget Printer: " + $target + "\`r\`nTime: " + (Get-Date).ToString()
-      Set-Content -Path $jobTmp -Value $receiptText -Encoding UTF8
-      if (Get-Command Out-Printer -ErrorAction SilentlyContinue) {
-        Get-Content $jobTmp | Out-Printer -Name $target
+    $pages = $job.payloadPages
+    if ($null -ne $pages -and $pages.Count -gt 0) {
+      $idx = 0
+      foreach ($pg in $pages) {
+        $idx++
+        $dUrl = [string]$pg.dataUrl
+        if ($dUrl -match '^data:image/[^;]+;base64,(.+)$') {
+          $bytes = [System.Convert]::FromBase64String($Matches[1])
+          $imgTmp = Join-Path $WorkDir ("job-" + ($job.number -replace '[^A-Za-z0-9_-]', '') + "-p" + $idx + ".jpg")
+          [System.IO.File]::WriteAllBytes($imgTmp, $bytes)
+          try {
+            $isClr = ([string]$pg.color -eq "color")
+            $isLand = ([string]$pg.orientation -eq "landscape")
+            $cp = if ($job.copiesCount) { [int]$job.copiesCount } else { 1 }
+            Print-ImageToWindowsSpooler $imgTmp $target $isClr $isLand $cp
+          } finally {
+            Remove-Item -Path $imgTmp -Force -ErrorAction SilentlyContinue
+          }
+        }
       }
-      Remove-Item -Path $jobTmp -Force -ErrorAction SilentlyContinue
+      return $true
     }
     return $true
   } catch {
@@ -206,7 +250,7 @@ while ($true) {
   } catch {
     Write-BridgeLog ("POLL ERR: " + $_.Exception.Message)
   }
-  Start-Sleep -Seconds 5
+  Start-Sleep -Seconds 10
 }
 `;
 }
@@ -245,14 +289,35 @@ $startupVbs = Join-Path ([Environment]::GetFolderPath('Startup')) ("BlazePrintBr
 $vbsBody = 'Set WshShell = CreateObject("WScript.Shell")' + [Environment]::NewLine + 'WshShell.Run "powershell.exe -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File ""' + $corePs + '""", 0, False'
 [System.IO.File]::WriteAllText($startupVbs, $vbsBody, [System.Text.Encoding]::ASCII)
 
+# Also register HKCU Run entry + Scheduled Task ONLOGON so bridge always auto-starts after PC reboot/shutdown
+try {
+  $runKey = "HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Run"
+  if (-not (Test-Path $runKey)) { New-Item -Path $runKey -Force | Out-Null }
+  Set-ItemProperty -Path $runKey -Name ("BlazePrintBridge_" + $env:BP_SLUG) -Value ('wscript.exe //B "' + $startupVbs + '"')
+} catch {}
+try {
+  schtasks.exe /Create /F /SC ONLOGON /TN ("BlazePrintBridge_" + $env:BP_SLUG) /TR ('wscript.exe //B "' + $startupVbs + '"') | Out-Null
+} catch {}
+
+# Create Desktop Shortcut pointing directly to THIS store's Live Dashboard
+$safeDeskTitle = ($env:BP_SHOP_NAME -replace '[\\\\/:*?"<>|]', ' ').Trim()
+if ([string]::IsNullOrWhiteSpace($safeDeskTitle)) { $safeDeskTitle = $env:BP_SLUG }
+$deskDir = [Environment]::GetFolderPath('Desktop')
+$dashUrl = ($env:BP_API + "/admin?store=" + $env:BP_SLUG)
+$urlShortcut = Join-Path $deskDir ($safeDeskTitle + " - Live Dashboard.url")
+try {
+  $urlContent = "[InternetShortcut]`r`nURL=" + $dashUrl + "`r`nIconIndex=0"
+  [System.IO.File]::WriteAllText($urlShortcut, $urlContent, [System.Text.Encoding]::UTF8)
+} catch {}
+
 Start-Process -FilePath "wscript.exe" -ArgumentList ('"' + $startupVbs + '"')
 
 $printers = @()
 try { if (Get-Command Get-Printer -ErrorAction SilentlyContinue) { $printers = Get-Printer | Select-Object -ExpandProperty Name } } catch {}
 if ($printers.Count -eq 0) { try { $printers = (Get-WmiObject Win32_Printer | Select-Object -ExpandProperty Name) } catch {} }
 Write-Host ""
-Write-Host "  [OK] Blaze Print Bridge installed & started in background!" -ForegroundColor Green
-Write-Host ("  [OK] Auto-start shortcut: " + $startupVbs) -ForegroundColor Gray
+Write-Host "  [OK] Blaze Print Bridge installed & auto-start on boot enabled!" -ForegroundColor Green
+Write-Host ("  [OK] Desktop Dashboard Shortcut created: " + $urlShortcut) -ForegroundColor Yellow
 Write-Host ("  [OK] Detected Printers (" + $printers.Count + "): " + ($printers -join ", ")) -ForegroundColor Cyan
 `;
 
@@ -263,15 +328,21 @@ $workDir = Join-Path $env:LOCALAPPDATA ("BlazePrintBridge\\" + $env:BP_SLUG)
 Get-WmiObject Win32_Process | Where-Object { $_.CommandLine -like ("*" + $env:BP_SLUG + "*bridge-agent.ps1*") } | ForEach-Object { try { Stop-Process -Id $_.ProcessId -Force } catch {} }
 $startupVbs = Join-Path ([Environment]::GetFolderPath('Startup')) ("BlazePrintBridge-" + $env:BP_SLUG + ".vbs")
 if (Test-Path $startupVbs) { Remove-Item -Path $startupVbs -Force }
+try { Remove-ItemProperty -Path "HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Run" -Name ("BlazePrintBridge_" + $env:BP_SLUG) -Force } catch {}
+try { schtasks.exe /Delete /F /TN ("BlazePrintBridge_" + $env:BP_SLUG) | Out-Null } catch {}
+$safeDeskTitle = ($env:BP_SHOP_NAME -replace '[\\\\/:*?"<>|]', ' ').Trim()
+if ([string]::IsNullOrWhiteSpace($safeDeskTitle)) { $safeDeskTitle = $env:BP_SLUG }
+$urlShortcut = Join-Path ([Environment]::GetFolderPath('Desktop')) ($safeDeskTitle + " - Live Dashboard.url")
+if (Test-Path $urlShortcut) { Remove-Item -Path $urlShortcut -Force }
 if (Test-Path $workDir) { Remove-Item -Path $workDir -Recurse -Force }
 try {
-  $offBody = @{ shopSlug = $env:BP_SLUG; pairingCode = $env:BP_CODE; online = $false } | ConvertTo-Json -Compress
+  $offBody = @{ shopSlug = $env:BP_SLUG; pairingCode = $env:BP_CODE; status = "offline"; online = $false } | ConvertTo-Json -Compress
   if (Get-Command Invoke-RestMethod -ErrorAction SilentlyContinue) {
-    Invoke-RestMethod -Uri ($env:BP_API + "/api/bridge") -Method Post -ContentType "application/json" -Body $offBody -TimeoutSec 10 | Out-Null
+    Invoke-RestMethod -Uri ($env:BP_API + "/api/bridge/heartbeat") -Method Post -ContentType "application/json" -Body $offBody -TimeoutSec 10 | Out-Null
   } else {
     $wc = New-Object System.Net.WebClient
     $wc.Headers.Add("Content-Type", "application/json")
-    $wc.UploadString(($env:BP_API + "/api/bridge"), "POST", $offBody) | Out-Null
+    $wc.UploadString(($env:BP_API + "/api/bridge/heartbeat"), "POST", $offBody) | Out-Null
   }
 } catch {}
 Write-Host ""
@@ -287,6 +358,7 @@ title Blaze Print Bridge Setup - ${safeName}
 color 0B
 
 set "BP_SLUG=${safeSlug}"
+set "BP_SHOP_NAME=${safeName}"
 set "BP_CODE=${safeCode}"
 set "BP_API=${safeUrl}"
 set "BAT_SELF=%~f0"
@@ -408,9 +480,9 @@ if [ "$CHOICE" = "2" ]; then
     [ -n "$OLD_PID" ] && kill "$OLD_PID" >/dev/null 2>&1 || true
   fi
   rm -rf "$BRIDGE_DIR"
-  curl -fsS -X POST "$API_URL/api/bridge" \\
+  curl -fsS -X POST "$API_URL/api/bridge/heartbeat" \\
     -H "Content-Type: application/json" \\
-    -d "{\\"shopSlug\\":\\"$SHOP_SLUG\\",\\"pairingCode\\":\\"$PAIRING_CODE\\",\\"online\\":false}" >/dev/null 2>&1 || true
+    -d "{\\"shopSlug\\":\\"$SHOP_SLUG\\",\\"pairingCode\\":\\"$PAIRING_CODE\\",\\"status\\":\\"offline\\"}" >/dev/null 2>&1 || true
   echo "Blaze Print Bridge uninstalled cleanly."
   exit 0
 fi
@@ -438,9 +510,9 @@ while true; do
       PRINTERS_JSON=$(printf '%s' "$NAMES" | awk -F, '{printf "["; for(i=1;i<=NF;i++){printf "\\"%s\\"%s",$i,(i<NF?",":"")} printf "]"}')
     fi
   fi
-  curl -fsS -X POST "$API_URL/api/bridge" \\
+  curl -fsS -X POST "$API_URL/api/bridge/heartbeat" \\
     -H "Content-Type: application/json" \\
-    -d "{\\"shopSlug\\":\\"$SHOP_SLUG\\",\\"pairingCode\\":\\"$PAIRING_CODE\\",\\"online\\":true,\\"pcName\\":\\"$(hostname)\\",\\"detectedPrinters\\":$PRINTERS_JSON}" >/dev/null 2>&1 || true
+    -d "{\\"shopSlug\\":\\"$SHOP_SLUG\\",\\"pairingCode\\":\\"$PAIRING_CODE\\",\\"status\\":\\"online\\",\\"pcName\\":\\"$(hostname)\\",\\"printers\\":$PRINTERS_JSON}" >/dev/null 2>&1 || true
 
   JOBS_RES=$(curl -fsS "$API_URL/api/bridge/jobs?shopSlug=$SHOP_SLUG&pairingCode=$PAIRING_CODE" 2>/dev/null || true)
   if command -v python3 >/dev/null 2>&1 && [ -n "$JOBS_RES" ]; then
@@ -470,7 +542,7 @@ for j in data.get("jobs", []):
     pass
 PY
   fi
-  sleep 5
+  sleep 10
 done
 EOF
 

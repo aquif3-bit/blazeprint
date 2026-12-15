@@ -1,39 +1,48 @@
 import { Pool } from "pg";
 
-let globalPool: Pool | null = null;
-let schemaInitialized = false;
+const g = globalThis as unknown as {
+  __bpGlobalPool?: Pool;
+  __bpSchemaInitialized?: boolean;
+};
 
 export function getDbPool(): Pool | null {
   const conn =
-    process.env.POSTGRES_URL_NON_POOLING ||
     process.env.POSTGRES_URL ||
-    process.env.DATABASE_URL;
+    process.env.POSTGRES_PRISMA_URL ||
+    process.env.DATABASE_URL ||
+    process.env.POSTGRES_URL_NON_POOLING;
   if (!conn) return null;
 
-  if (!globalPool) {
+  if (!g.__bpGlobalPool) {
     const isLocal = conn.includes("localhost") || conn.includes("127.0.0.1");
     let cleanConn = conn;
     try {
       const parsed = new URL(conn);
       parsed.searchParams.delete("sslmode");
+      // Prefer Supabase Transaction Pooler (:6543) over Session Mode (:5432, max 15) in serverless
+      if (parsed.hostname.includes("pooler.supabase.com") && parsed.port === "5432") {
+        parsed.port = "6543";
+        parsed.searchParams.set("pgbouncer", "true");
+      }
       cleanConn = parsed.toString();
     } catch {
       cleanConn = conn.replace(/[?&]sslmode=[^&]*/gi, "");
     }
 
-    globalPool = new Pool({
+    g.__bpGlobalPool = new Pool({
       connectionString: cleanConn,
       ssl: isLocal ? undefined : { rejectUnauthorized: false },
-      max: 3,
-      idleTimeoutMillis: 15_000,
-      connectionTimeoutMillis: 10_000,
+      max: 1,
+      idleTimeoutMillis: 3_000,
+      allowExitOnIdle: true,
+      connectionTimeoutMillis: 8_000,
     });
   }
-  return globalPool;
+  return g.__bpGlobalPool;
 }
 
 export async function ensureDatabaseSchema(pool: Pool): Promise<void> {
-  if (schemaInitialized) return;
+  if (g.__bpSchemaInitialized) return;
 
   await pool.query(`
     create extension if not exists "pgcrypto";
@@ -52,6 +61,13 @@ export async function ensureDatabaseSchema(pool: Pool): Promise<void> {
       file_count integer not null default 0,
       updated_at timestamptz not null default now(),
       primary key (shop_slug, viewer_id)
+    );
+
+    create table if not exists public.blaze_ephemeral_jobs (
+      order_number text primary key,
+      shop_slug text not null,
+      payload_json jsonb not null,
+      expires_at timestamptz not null default (now() + interval '15 minutes')
     );
 
     create table if not exists public.shops (
@@ -99,5 +115,5 @@ export async function ensureDatabaseSchema(pool: Pool): Promise<void> {
       add column if not exists bridge_last_seen timestamptz;
   `);
 
-  schemaInitialized = true;
+  g.__bpSchemaInitialized = true;
 }

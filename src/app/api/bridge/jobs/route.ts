@@ -25,6 +25,17 @@ export async function GET(req: Request) {
     if (!shop || (shop.pairingCode || "").toUpperCase() !== pairingCode) {
       return NextResponse.json({ error: "Unauthorized print bridge" }, { status: 401 });
     }
+    // Keep printer marked online if active bridge is polling jobs cleanly (prevents blinking)
+    const lastMs = shop.bridgeLastSeen ? Date.parse(shop.bridgeLastSeen) : 0;
+    if (!shop.printerOnline || !lastMs || Date.now() - lastMs > 25_000) {
+      shop.printerOnline = true;
+      shop.bridgeLastSeen = new Date().toISOString();
+      await pool.query(
+        "update public.blaze_platform_state set data = $1::jsonb, version = version + 1, updated_at = now() where id = 'global'",
+        [JSON.stringify(current)]
+      );
+    }
+
     // Strict tenant isolation: ONLY return queued print orders for this exact shopSlug!
     const jobs = current.orders.filter(
       (o) =>
@@ -32,11 +43,34 @@ export async function GET(req: Request) {
         typeof o.status === "string" &&
         !o.status.includes("Completed") &&
         !o.status.includes("Stopped") &&
+        !o.status.includes("Failed") &&
         !o.status.includes("Paused") &&
         !o.status.includes("Awaiting")
-    );
+    ).slice(0, 10);
+
+    // Attach ephemeral printable page payloads (never stored in platform state)
+    const orderNums = jobs.map((j) => j.number);
+    const payloadMap = new Map<string, unknown>();
+    if (orderNums.length > 0) {
+      try {
+        await pool.query("delete from public.blaze_ephemeral_jobs where expires_at <= now()");
+        const epRes = await pool.query(
+          "select order_number, payload_json from public.blaze_ephemeral_jobs where shop_slug = $1 and order_number = any($2::text[]) and expires_at > now()",
+          [shop.slug, orderNums]
+        );
+        for (const r of epRes.rows) {
+          payloadMap.set(String(r.order_number), r.payload_json);
+        }
+      } catch {}
+    }
+
+    const enrichedJobs = jobs.map((j) => ({
+      ...j,
+      payloadPages: payloadMap.get(j.number) ?? null,
+    }));
+
     return NextResponse.json(
-      { ok: true, shopSlug: shop.slug, printerRoutes: shop.printerRoutes, jobs: jobs.slice(0, 10) },
+      { ok: true, shopSlug: shop.slug, printerRoutes: shop.printerRoutes, jobs: enrichedJobs },
       { headers: { "Cache-Control": "no-store" } }
     );
   }
@@ -95,11 +129,18 @@ export async function POST(req: Request) {
       return NextResponse.json({ ok: false, error: "Order not found for this store" }, { status: 404 });
     }
 
-    order.status = body.status === "Failed" ? "Stopped (Printer Error)" : "Completed";
+    const isFail = body.status === "Failed";
+    order.status = isFail ? "Failed (Retry Needed)" : "Completed";
     await pool.query(
       "update public.blaze_platform_state set data = $1::jsonb, version = version + 1, updated_at = now() where id = 'global'",
       [JSON.stringify(current)]
     );
+    // Zero-storage purge: destroy ephemeral print pages the exact instant printing succeeds!
+    if (!isFail) {
+      try {
+        await pool.query("delete from public.blaze_ephemeral_jobs where order_number = $1", [orderNumber]);
+      } catch {}
+    }
 
     return NextResponse.json({ ok: true, orderNumber, status: order.status });
   } catch (err) {

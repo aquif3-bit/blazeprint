@@ -15,7 +15,10 @@ export async function POST(req: Request) {
       shopSlug?: string;
       pairingCode?: string;
       status?: "online" | "offline" | "uninstalled";
+      online?: boolean;
       printers?: string[];
+      detectedPrinters?: string[];
+      printerRoutes?: { bw?: string; color?: string; passport?: string };
       os?: string;
     };
 
@@ -48,21 +51,28 @@ export async function POST(req: Request) {
       return NextResponse.json({ ok: false, error: "Invalid shop slug or pairing code" }, { status: 401 });
     }
 
-    const nextOnline = body.status === "online";
+    const nextOnline =
+      body.status === "online" || (body.status === undefined && body.online === true);
     shop.printerOnline = nextOnline;
     if (body.os) shop.bridgeOs = nextOnline ? String(body.os).slice(0, 80) : "";
     shop.bridgeLastSeen = nextOnline ? new Date().toISOString() : null;
 
-    if (Array.isArray(body.printers)) {
+    const rawPrinters = Array.isArray(body.printers)
+      ? body.printers
+      : Array.isArray(body.detectedPrinters)
+      ? body.detectedPrinters
+      : null;
+
+    if (rawPrinters) {
       const cleanPrinters = Array.from(
-        new Set(body.printers.map((p) => String(p || "").trim()).filter(Boolean))
+        new Set(rawPrinters.map((p) => String(p || "").trim()).filter(Boolean))
       ).slice(0, 30);
       shop.detectedPrinters = cleanPrinters;
       if (cleanPrinters.length > 0) {
         shop.printerRoutes = {
-          bw: shop.printerRoutes.bw || cleanPrinters[0],
-          color: shop.printerRoutes.color || cleanPrinters[0],
-          passport: shop.printerRoutes.passport || cleanPrinters[0],
+          bw: shop.printerRoutes.bw || body.printerRoutes?.bw || cleanPrinters[0],
+          color: shop.printerRoutes.color || body.printerRoutes?.color || cleanPrinters[0],
+          passport: shop.printerRoutes.passport || body.printerRoutes?.passport || cleanPrinters[0],
         };
       }
     } else if (body.status === "uninstalled") {

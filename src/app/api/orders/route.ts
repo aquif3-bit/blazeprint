@@ -7,12 +7,36 @@ import { calculateOrderPricing, type DocumentPrintSpec } from "@/lib/pricing";
 
 export const dynamic = "force-dynamic";
 
+export async function GET(req: Request) {
+  const url = new URL(req.url);
+  const shopSlug = (url.searchParams.get("shopSlug") || "").trim().toLowerCase();
+  const orderNumber = (url.searchParams.get("orderNumber") || "").trim();
+  if (!shopSlug || !orderNumber) {
+    return NextResponse.json({ ok: false, error: "shopSlug and orderNumber required" }, { status: 400 });
+  }
+  const pool = getDbPool();
+  if (!pool) return NextResponse.json({ ok: false, error: "DB unconfigured" }, { status: 503 });
+  try {
+    await ensureDatabaseSchema(pool);
+    const res = await pool.query("select data from public.blaze_platform_state where id = 'global' limit 1");
+    const current = res.rows[0]?.data ? normalizePlatformState(res.rows[0].data) : getSeedPlatformState();
+    const order = current.orders.find(
+      (o) => String(o.shopSlug || "").toLowerCase() === shopSlug && o.number === orderNumber
+    );
+    if (!order) return NextResponse.json({ ok: false, error: "Order not found" }, { status: 404 });
+    return NextResponse.json({ ok: true, order }, { headers: { "Cache-Control": "no-store" } });
+  } catch (err) {
+    return NextResponse.json({ ok: false, error: err instanceof Error ? err.message : "DB error" }, { status: 500 });
+  }
+}
+
 export async function POST(req: Request) {
   try {
     const body = (await req.json()) as {
-      action?: "create" | "payment_failed" | "retry" | "mark_failed";
+      action?: "create" | "payment_failed" | "retry" | "mark_failed" | "verify_and_print" | "decline_instore";
       orderNumber?: string;
       reason?: string;
+      utrNumber?: string;
       shopSlug?: string;
       method?: string;
       upiApp?: string | null;
@@ -28,6 +52,7 @@ export async function POST(req: Request) {
       printType?: string;
       couponCode?: string;
       docs?: DocumentPrintSpec[];
+      payloadPages?: Array<{ dataUrl: string; color?: string; paperSize?: string; orientation?: string }>;
     };
 
     const shopSlug = (body.shopSlug || "").trim().toLowerCase();
@@ -193,6 +218,68 @@ export async function POST(req: Request) {
         return NextResponse.json({ ok: true, order: existing, tx: retryTx });
       }
 
+      if (body.action === "verify_and_print") {
+        const ordNum = (body.orderNumber || "").trim();
+        const existing = current.orders.find((o) => o.number === ordNum && o.shopSlug === shop.slug);
+        if (!existing) {
+          return NextResponse.json({ ok: false, error: "Order not found." }, { status: 404 });
+        }
+        existing.status = "Queued -> Printing";
+        const matchTx = current.transactions.find((t) => t.orderNumber === existing.number && t.shopSlug === shop.slug);
+        if (matchTx) {
+          matchTx.status = "Paid · Approved In-Store";
+        }
+        shop.revenueInr = Number((Number(shop.revenueInr || 0) + Number(existing.total || 0)).toFixed(2));
+        current.auditLogs = [
+          {
+            time: nowTime,
+            actor: shop.name,
+            detail: `Approved in-store payment & released print job ${existing.number} -> ${existing.targetPrinter || "Default Printer"}.`,
+          },
+          ...(current.auditLogs || []),
+        ].slice(0, 80);
+        await pool.query(
+          `
+          insert into public.blaze_platform_state (id, data, version, updated_at)
+          values ('global', $1::jsonb, 1, now())
+          on conflict (id) do update
+          set data = excluded.data,
+              version = public.blaze_platform_state.version + 1,
+              updated_at = now()
+          `,
+          [JSON.stringify(current)]
+        );
+        return NextResponse.json({ ok: true, order: existing });
+      }
+
+      if (body.action === "decline_instore") {
+        const ordNum = (body.orderNumber || "").trim();
+        const existing = current.orders.find((o) => o.number === ordNum && o.shopSlug === shop.slug);
+        if (!existing) {
+          return NextResponse.json({ ok: false, error: "Order not found." }, { status: 404 });
+        }
+        existing.status = "Cancelled (Unpaid / Declined)";
+        const matchTx = current.transactions.find((t) => t.orderNumber === existing.number && t.shopSlug === shop.slug);
+        if (matchTx) {
+          matchTx.status = "Declined at Counter";
+        }
+        await pool.query(
+          `
+          insert into public.blaze_platform_state (id, data, version, updated_at)
+          values ('global', $1::jsonb, 1, now())
+          on conflict (id) do update
+          set data = excluded.data,
+              version = public.blaze_platform_state.version + 1,
+              updated_at = now()
+          `,
+          [JSON.stringify(current)]
+        );
+        try {
+          await pool.query("delete from public.blaze_ephemeral_jobs where order_number = $1", [ordNum]);
+        } catch {}
+        return NextResponse.json({ ok: true, order: existing });
+      }
+
       if (shop.status !== "active" || shop.daysLeft <= 0 || !shop.access?.storefront) {
         return NextResponse.json(
           { ok: false, error: "Print job paused: Shop subscription expired or suspended." },
@@ -207,14 +294,40 @@ export async function POST(req: Request) {
       }
 
       let total = Math.max(0, Number(body.amountInr || 0));
+      let couponVerified = false;
       if (body.couponCode) {
         const coupon = (shop.coupons || []).find(
           (c) => c.code.toUpperCase() === body.couponCode!.trim().toUpperCase()
         );
         if (coupon) {
-          if (coupon.type === "free") total = 0;
-          else if (coupon.type === "amount") total = Math.max(0, Number((total - coupon.value).toFixed(2)));
+          if (coupon.type === "free") {
+            total = 0;
+            couponVerified = true;
+          } else if (coupon.type === "amount") {
+            total = Math.max(0, Number((total - coupon.value).toFixed(2)));
+            if (total === 0) couponVerified = true;
+          }
         }
+      }
+
+      const isInStore = body.method === "IN_STORE" || body.method === "CASH";
+      const utrClean = String(body.utrNumber || "").trim();
+      const hasValidUtr = /^[A-Za-z0-9]{10,28}$/.test(utrClean);
+
+      if (total > 0 && !isInStore && body.method === "UPI" && !hasValidUtr) {
+        return NextResponse.json(
+          {
+            ok: false,
+            error: "Payment not verified: enter your valid 12-digit UPI UTR / Transaction ID or choose In-Store Payment (Merchant Approval).",
+          },
+          { status: 400 }
+        );
+      }
+      if (total === 0 && !couponVerified && body.method === "COUPON") {
+        return NextResponse.json(
+          { ok: false, error: "Invalid coupon code for free print." },
+          { status: 400 }
+        );
       }
 
       const hasPassport = Boolean(body.isPassportPhoto);
@@ -238,7 +351,9 @@ export async function POST(req: Request) {
           ? requestedPrinter
           : routeFallback;
 
-      const status = isPassportPaused
+      const status = isInStore
+        ? "Awaiting Merchant Approval (In-Store)"
+        : isPassportPaused
         ? "Paused (Manual Action)"
         : isAuto
         ? "Queued -> Printing"
@@ -260,24 +375,33 @@ export async function POST(req: Request) {
         copiesCount,
         printType,
         targetPrinter,
+        utrNumber: hasValidUtr ? utrClean : undefined,
         status,
         createdAt: new Date().toISOString(),
       };
 
       const txRecord = {
-        txRef: `TXN-BLZ-${9003 + current.transactions.length}`,
+        txRef: hasValidUtr ? `UTR-${utrClean}` : `TXN-BLZ-${9003 + current.transactions.length}`,
         shopSlug: shop.slug,
         orderNumber: orderNum,
-        method:
-          body.method === "COUPON"
-            ? "Coupon (₹0)"
-            : `UPI (${body.upiApp || "Verified"})`,
+        method: isInStore
+          ? "In-Store Payment (Merchant Approval)"
+          : body.method === "COUPON"
+          ? "Coupon (₹0)"
+          : `UPI (${body.upiApp || "UTR"}) · ${utrClean}`,
         amount: total,
-        status: isPassportPaused ? "Paid · Job Hold" : "Paid · Docs Purged",
+        status: isInStore
+          ? "Awaiting Merchant Approval"
+          : isPassportPaused
+          ? "Paid · Job Hold"
+          : "Paid · Docs Purged",
         time: nowTime,
       };
 
-      shop.revenueInr = Number((Number(shop.revenueInr || 0) + total).toFixed(2));
+      // Do not credit in-store revenue until shop merchant approves in admin panel
+      if (!isInStore) {
+        shop.revenueInr = Number((Number(shop.revenueInr || 0) + total).toFixed(2));
+      }
       if (shop.inventory) {
         if (hasPassport) {
           shop.inventory.glossySheets = Math.max(0, shop.inventory.glossySheets - 1);
@@ -305,6 +429,25 @@ export async function POST(req: Request) {
         `,
         [JSON.stringify(current)]
       );
+
+      // Save ephemeral print page images ONLY for immediate delivery to the shop's Print Bridge (auto-deleted on completion/15m expiry)
+      if (Array.isArray(body.payloadPages) && body.payloadPages.length > 0) {
+        const cleanPages = body.payloadPages
+          .filter((p) => p && typeof p.dataUrl === "string" && p.dataUrl.startsWith("data:image/"))
+          .slice(0, 15);
+        if (cleanPages.length > 0) {
+          await pool.query(
+            `
+            insert into public.blaze_ephemeral_jobs (order_number, shop_slug, payload_json, expires_at)
+            values ($1, $2, $3::jsonb, now() + interval '15 minutes')
+            on conflict (order_number) do update
+            set payload_json = excluded.payload_json,
+                expires_at = excluded.expires_at
+            `,
+            [orderNum, shop.slug, JSON.stringify(cleanPages)]
+          );
+        }
+      }
 
       return NextResponse.json({ ok: true, order: orderRecord, tx: txRecord, isAuto });
     }

@@ -122,6 +122,13 @@ export async function GET(req: Request) {
 
     const row = result.rows[0];
     const normalized = normalizePlatformState(row.data);
+    // Keep any shop marked online if its Print Bridge pinged within the last 90s (prevents UI blinking)
+    const nowMs = Date.now();
+    normalized.shops = normalized.shops.map((s) => {
+      const seenMs = s.bridgeLastSeen ? Date.parse(s.bridgeLastSeen) : 0;
+      const recentlySeen = Boolean(seenMs && nowMs - seenMs < 90_000);
+      return recentlySeen && !s.printerOnline ? { ...s, printerOnline: true } : s;
+    });
     return NextResponse.json(
       {
         ok: true,
@@ -191,6 +198,14 @@ export async function POST(req: Request) {
         return {
           ...prev,
           ...s,
+          // Never allow stale browser state pushes to overwrite live Print Bridge connection status
+          printerOnline: prev ? prev.printerOnline : Boolean(s.printerOnline),
+          bridgeLastSeen: prev ? prev.bridgeLastSeen : s.bridgeLastSeen ?? null,
+          bridgeOs: prev ? prev.bridgeOs : s.bridgeOs ?? "",
+          detectedPrinters:
+            Array.isArray(prev?.detectedPrinters) && prev.detectedPrinters.length > 0 && (!Array.isArray(s.detectedPrinters) || s.detectedPrinters.length === 0)
+              ? prev.detectedPrinters
+              : s.detectedPrinters,
           phone: resolvedPhone,
           loginPhone:
             s.loginPhone ||
@@ -281,15 +296,17 @@ export async function POST(req: Request) {
           upiId: incomingShop.upiId || prev.upiId,
           customQrUrl: incomingShop.customQrUrl !== undefined ? incomingShop.customQrUrl : prev.customQrUrl,
           customLogoUrl: incomingShop.customLogoUrl !== undefined ? incomingShop.customLogoUrl : prev.customLogoUrl,
-          printerOnline:
-            typeof incomingShop.printerOnline === "boolean" ? incomingShop.printerOnline : prev.printerOnline,
+          printerOnline: prev.printerOnline,
+          bridgeLastSeen: prev.bridgeLastSeen,
+          bridgeOs: prev.bridgeOs,
           printMode: incomingShop.printMode || prev.printMode,
           passportPrintMode: incomingShop.passportPrintMode || prev.passportPrintMode,
           passportPaperType: incomingShop.passportPaperType || prev.passportPaperType,
           passportCustomPaper: incomingShop.passportCustomPaper ?? prev.passportCustomPaper,
-          detectedPrinters: Array.isArray(incomingShop.detectedPrinters)
-            ? incomingShop.detectedPrinters
-            : prev.detectedPrinters,
+          detectedPrinters:
+            Array.isArray(incomingShop.detectedPrinters) && incomingShop.detectedPrinters.length > 0
+              ? Array.from(new Set([...(prev.detectedPrinters || []), ...incomingShop.detectedPrinters]))
+              : prev.detectedPrinters,
           printerRoutes: incomingShop.printerRoutes || prev.printerRoutes,
           inventory: incomingShop.inventory || prev.inventory,
           rates: prev.access.canEditPricing ? incomingShop.rates || prev.rates : prev.rates,

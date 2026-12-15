@@ -934,26 +934,62 @@
 
               <!-- UPI Payment / Coupon Bypass Drawer Directly Below Pay Button -->
               <div id="checkout-drawer" class="hidden pt-3 border-t border-[#E7ECF4] space-y-2.5 fade-in">
-                <div id="upi-apps-box" class="space-y-2">
-                  <div class="text-xs text-[#718096]">
-                    Pay <strong id="pay-amt-label" class="text-[#19243A]"></strong> to <code id="pay-upi-id" class="font-bold text-[#2457E6]"></code> via UPI:
+                <div id="upi-apps-box" class="space-y-2.5">
+                  <div class="rounded-2xl border border-[#2457E6]/25 bg-[#F5F8FF] p-3 space-y-2.5 text-xs">
+                    <div class="flex items-start gap-3">
+                      <div id="desktop-upi-qr-card" class="hidden sm:flex flex-col items-center gap-1 shrink-0">
+                        <div id="checkout-upi-qr" class="h-24 w-24 rounded-xl bg-white border border-[#E7ECF4] p-1.5 flex items-center justify-center shadow-sm"></div>
+                        <button type="button" onclick="downloadCheckoutQrPng()" class="w-full py-1 rounded-full bg-[#2457E6] text-white font-bold text-[10px]">Save QR</button>
+                      </div>
+                      <div class="min-w-0 flex-1 space-y-1.5">
+                        <div class="text-[#718096]">
+                          Pay <strong id="pay-amt-label" class="text-[#19243A] text-sm"></strong> to
+                          <code id="pay-upi-id" class="font-bold text-[#2457E6] break-all"></code>
+                        </div>
+                        <div class="flex flex-wrap gap-1.5">
+                          <button type="button" onclick="copyPayUpiId()" class="px-2.5 py-1 rounded-full bg-white border border-[#2457E6]/35 text-[#2457E6] font-extrabold text-[11px]">Copy UPI ID</button>
+                          <button type="button" id="checkout-copy-phone-btn" onclick="copyPayPhone()" class="hidden px-2.5 py-1 rounded-full bg-white border border-[#16A36A]/35 text-[#166534] font-extrabold text-[11px]">Copy Number</button>
+                        </div>
+                        <div id="checkout-copy-msg" class="text-[11px] font-bold text-[#16A36A] empty:hidden"></div>
+                      </div>
+                    </div>
+                    <div class="text-[10px] text-[#4A5568] leading-snug">
+                      <strong>Why PhonePe sometimes declines P2P links:</strong> PhonePe blocks unverified web UPI deep-links to personal handles for security. Tap <strong>Copy UPI ID</strong>, <strong>Copy Number</strong>, or choose another UPI app below (Google Pay / Samsung Pay / BHIM / CRED), then paste your 12-digit UTR/Ref ID or choose <strong>Pay In-Store</strong>.
+                    </div>
                   </div>
-                  <div class="grid grid-cols-3 gap-2 text-xs font-bold">
-                    <a id="upi-phonepe" href="#" onclick="simulateUpiLaunch('PhonePe', event)" class="bp-touch rounded-xl border border-[#E7ECF4] bg-[#F5F8FF] hover:border-[#2457E6] flex items-center justify-center text-[#19243A]">PhonePe</a>
-                    <a id="upi-gpay" href="#" onclick="simulateUpiLaunch('Google Pay', event)" class="bp-touch rounded-xl border border-[#E7ECF4] bg-[#F5F8FF] hover:border-[#2457E6] flex items-center justify-center text-[#19243A]">Google Pay</a>
-                    <a id="upi-paytm" href="#" onclick="simulateUpiLaunch('Paytm', event)" class="bp-touch rounded-xl border border-[#E7ECF4] bg-[#F5F8FF] hover:border-[#2457E6] flex items-center justify-center text-[#19243A]">Paytm</a>
+                  <div id="mobile-upi-apps-section" class="space-y-1.5">
+                    <div class="text-[11px] font-bold text-[#19243A] flex items-center justify-between gap-2">
+                      <span>Installed Payment Apps on Device</span>
+                      <span id="device-upi-badge" class="text-[10px] text-[#2457E6] font-semibold">Auto-detected</span>
+                    </div>
+                    <a id="upi-system-chooser" href="#" onclick="simulateUpiLaunch('Any Installed UPI App', event)" class="bp-touch w-full rounded-xl bg-[#FFC928] text-[#19243A] font-extrabold text-xs flex items-center justify-center gap-1.5 px-3 shadow-sm">
+                      Open Device UPI Picker (All Installed Apps) &rarr;
+                    </a>
+                    <div id="upi-app-buttons-grid" class="grid grid-cols-2 sm:grid-cols-3 gap-1.5 text-xs font-bold">
+                      <a id="upi-gpay" href="#" onclick="simulateUpiLaunch('Google Pay', event)" class="bp-touch rounded-xl border border-[#E7ECF4] bg-[#F5F8FF] hover:border-[#2457E6] flex items-center justify-center text-[#19243A]">Google Pay</a>
+                      <a id="upi-paytm" href="#" onclick="simulateUpiLaunch('Paytm', event)" class="bp-touch rounded-xl border border-[#E7ECF4] bg-[#F5F8FF] hover:border-[#2457E6] flex items-center justify-center text-[#19243A]">Paytm</a>
+                      <a id="upi-samsung" href="#" onclick="simulateUpiLaunch('Samsung Pay', event)" class="bp-touch rounded-xl border border-[#E7ECF4] bg-[#F5F8FF] hover:border-[#2457E6] flex items-center justify-center text-[#19243A]">Samsung Pay</a>
+                      <a id="upi-bhim" href="#" onclick="simulateUpiLaunch('BHIM UPI', event)" class="bp-touch rounded-xl border border-[#E7ECF4] bg-[#F5F8FF] hover:border-[#2457E6] flex items-center justify-center text-[#19243A]">BHIM / CRED</a>
+                      <a id="upi-amazon" href="#" onclick="simulateUpiLaunch('Amazon Pay', event)" class="bp-touch rounded-xl border border-[#E7ECF4] bg-[#F5F8FF] hover:border-[#2457E6] flex items-center justify-center text-[#19243A]">Amazon Pay</a>
+                      <a id="upi-phonepe" href="#" onclick="simulateUpiLaunch('PhonePe', event)" class="bp-touch rounded-xl border border-[#E7ECF4] bg-[#F5F8FF] hover:border-[#2457E6] flex items-center justify-center text-[#19243A]">PhonePe</a>
+                    </div>
                   </div>
                   <div id="upi-return-note" class="hidden rounded-xl bg-[#F5F8FF] border border-[#2457E6]/30 px-3 py-2 text-[11px] font-semibold text-[#183B9A]"></div>
+                  <div class="rounded-xl border border-[#E7ECF4] bg-white p-2.5 space-y-1.5">
+                    <label for="upi-utr-input" class="block text-[11px] font-bold text-[#19243A]">UPI Transaction / UTR Reference ID <span class="text-[#E5484D]">*</span></label>
+                    <input id="upi-utr-input" type="text" maxlength="28" oninput="clearUpiVerifyError()" placeholder="Enter 12-digit UTR / Ref ID after paying (e.g. 612345678901)" class="w-full rounded-xl border border-[#E7ECF4] bg-[#F5F8FF] px-3 py-2 text-xs font-mono text-[#19243A] focus:outline-none focus:border-[#2457E6]" />
+                    <div id="upi-verify-err" class="hidden text-[11px] font-bold text-[#E5484D]"></div>
+                  </div>
                   <div id="payment-error-box" class="hidden rounded-xl bg-[#E5484D]/10 border border-[#E5484D]/35 px-3 py-2.5 text-xs space-y-2">
-                    <div class="font-bold text-[#E5484D]">Payment was not successful &mdash; your documents and settings are kept intact. Please retry below.</div>
+                    <div class="font-bold text-[#E5484D]">Payment was not verified &mdash; your documents and settings are kept intact. Please enter your UTR or pay in-store below.</div>
                     <button type="button" onclick="retryFailedPayment()" class="rounded-full bg-[#E5484D] text-white px-4 py-1.5 text-[11px] font-bold">Retry Payment &rarr;</button>
                   </div>
-                  <div class="flex flex-wrap gap-2">
+                  <div class="flex flex-col sm:flex-row gap-2">
                     <button type="button" onclick="completeOrder('UPI')" class="bp-btn-primary flex-1 text-xs sm:text-sm font-bold">
-                      Verify UPI Payment &amp; Print Order
+                      Verify Payment (UTR) &amp; Print &rarr;
                     </button>
-                    <button type="button" onclick="handlePaymentFailure()" class="rounded-full border border-[#E7ECF4] bg-[#F5F8FF] text-[#718096] px-3 py-2 text-[11px] font-bold hover:text-[#E5484D]">
-                      Payment Unpaid / Retry
+                    <button type="button" onclick="completeOrder('IN_STORE')" class="rounded-full border-2 border-[#FFC928] bg-[#FFFDF2] text-[#19243A] px-4 py-2 text-xs font-extrabold hover:bg-[#FFF5CC]">
+                      Pay In-Store (Merchant Approval)
                     </button>
                   </div>
                 </div>
@@ -2078,6 +2114,24 @@
     </div>
   </div>
 
+  <!-- MERCHANT IN-STORE PAYMENT APPROVAL POPUP (Store Admin Panel) -->
+  <div id="merchant-instore-popup" class="fixed inset-0 z-50 hidden items-center justify-center bg-[#0D1321]/70 backdrop-blur-sm p-4">
+    <div class="w-full max-w-md rounded-3xl bg-white border-2 border-[#FFC928] p-5 shadow-2xl space-y-4">
+      <div class="flex items-start justify-between gap-2">
+        <div class="space-y-1">
+          <div class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[#FFF5CC] text-[#B45309] text-[11px] font-extrabold uppercase tracking-wide">In-Store Cash / Counter Pay</div>
+          <h3 class="text-lg font-extrabold text-[#19243A]">Approve This Print Job?</h3>
+        </div>
+        <button type="button" onclick="dismissInStorePopup()" class="h-8 w-8 rounded-full border border-[#E7ECF4] text-sm font-bold text-[#718096]">&#10005;</button>
+      </div>
+      <div id="instore-popup-details" class="rounded-2xl border border-[#E7ECF4] bg-[#F5F8FF] p-3 text-xs space-y-1 text-[#19243A]"></div>
+      <div class="flex flex-wrap gap-2">
+        <button type="button" onclick="approveInStoreOrderNow()" class="bp-btn-primary flex-1 text-xs font-extrabold">Approve &amp; Print Now &rarr;</button>
+        <button type="button" onclick="declineInStoreOrderNow()" class="rounded-full border border-[#E5484D]/40 bg-[#FFF5F5] text-[#E5484D] px-4 py-2 text-xs font-extrabold">Decline</button>
+      </div>
+    </div>
+  </div>
+
   <!-- SHOP DASHBOARD FLOATING WHATSAPP ADMIN CHAT ICON (Visible only after store login) -->
   <a id="shop-whatsapp-fab" href="https://wa.me/919742282067?text=Hey%2C%20I%20need%20some%20help" target="_blank" rel="noopener" title="Chat with Blaze Print Admin on WhatsApp" aria-label="WhatsApp Admin Support" class="hidden fixed bottom-5 right-5 z-40 flex items-center gap-2 rounded-full bg-[#25D366] text-white px-4 py-3 shadow-xl hover:brightness-105 transition-transform hover:scale-105">
     <svg viewBox="0 0 24 24" class="w-5 h-5 fill-current shrink-0" aria-hidden="true"><path d="M12.04 2C6.58 2 2.13 6.45 2.13 11.91c0 1.75.46 3.46 1.32 4.96L2.05 22l5.25-1.38c1.45.79 3.08 1.21 4.74 1.21 5.46 0 9.91-4.45 9.91-9.91 0-2.65-1.03-5.14-2.9-7.01A9.82 9.82 0 0 0 12.04 2zm5.8 14.12c-.24.68-1.42 1.3-1.97 1.38-.52.08-1.18.11-1.91-.12-.44-.14-1-.33-1.72-.64-3.03-1.31-5.01-4.37-5.16-4.57-.15-.2-1.23-1.64-1.23-3.12 0-1.48.78-2.21 1.05-2.51.28-.3.6-.38.8-.38h.58c.19 0 .44-.07.69.53.25.6.86 2.1.94 2.25.08.15.13.33.02.53-.1.2-.15.33-.3.5-.15.18-.32.4-.45.53-.15.15-.31.31-.13.61.18.3.78 1.29 1.68 2.09 1.15 1.03 2.12 1.35 2.42 1.5.3.15.48.13.66-.08.18-.2.75-.88.95-1.18.2-.3.4-.25.68-.15.28.1 1.75.83 2.05.98.3.15.5.22.58.35.07.12.07.72-.17 1.4z"/></svg>
@@ -2319,6 +2373,7 @@
       const params = new URLSearchParams(window.location.search);
       const qView = params.get("view");
       const qShop = params.get("shop");
+      const targetStore = params.get("store");
       const path = (window.location.pathname || "/").replace(/\/+$/, "") || "/";
       let pathShop = null;
       let pathView = null;
@@ -2333,6 +2388,7 @@
       return {
         shopSlug: qShop || pathShop || null,
         view: qView || pathView || null,
+        targetStore: targetStore || null,
         service: params.get("service") || null
       };
     }
@@ -2486,12 +2542,27 @@
               switchView("login");
             }
           } else if (routeInfo.view === "admin" || routeInfo.view === "shop" || routeInfo.view === "master") {
-            if (state.role === "master") {
+            const nf = document.getElementById("portal-store-not-found");
+            if (routeInfo.targetStore && state.role === "shop" && state.sessionShopSlug && state.sessionShopSlug !== routeInfo.targetStore) {
+              state.role = null;
+              state.sessionShopSlug = null;
+              if (nf) {
+                nf.textContent = `This desktop shortcut is locked to store "${routeInfo.targetStore}". Please sign in with that store's login credentials.`;
+                nf.classList.remove("hidden");
+              }
+              switchView("login");
+            } else if (state.role === "master") {
+              if (nf) nf.classList.add("hidden");
               switchView("master");
             } else if (state.role === "shop" && state.sessionShopSlug && SHOPS.some(s => s.slug === state.sessionShopSlug)) {
+              if (nf) nf.classList.add("hidden");
               state.shopSlug = state.sessionShopSlug;
               switchView("shop");
             } else {
+              if (routeInfo.targetStore && nf) {
+                nf.textContent = `Sign in to open the live dashboard for "${routeInfo.targetStore}".`;
+                nf.classList.remove("hidden");
+              }
               switchView("login");
             }
           } else if (routeInfo.view === "signup") {
@@ -3455,6 +3526,57 @@
       }
     }
 
+    function showCheckoutCopyStatus(txt) {
+      const msg = document.getElementById("checkout-copy-msg");
+      if (msg) {
+        msg.textContent = txt;
+        setTimeout(() => { if (msg.textContent === txt) msg.textContent = ""; }, 2600);
+      }
+    }
+
+    async function copyPayUpiId() {
+      const shop = getShop();
+      try { await navigator.clipboard.writeText(shop.upiId || ""); } catch {}
+      showCheckoutCopyStatus(`Copied UPI ID (${shop.upiId}) — paste in any UPI app!`);
+    }
+
+    async function copyPayPhone() {
+      const ph = cleanDisplayPhone(getShop().phone);
+      if (!ph) return;
+      try { await navigator.clipboard.writeText(ph.replace(/[^+\d]/g, "")); } catch {}
+      showCheckoutCopyStatus(`Copied Phone (${ph}) — pay directly in PhonePe/Paytm!`);
+    }
+
+    function downloadCheckoutQrPng() {
+      const qrEl = document.getElementById("checkout-upi-qr");
+      const svg = qrEl?.querySelector("svg");
+      if (!svg) return;
+      const xml = new XMLSerializer().serializeToString(svg);
+      const img = new Image();
+      img.onload = () => {
+        const c = document.createElement("canvas");
+        c.width = 480;
+        c.height = 540;
+        const ctx = c.getContext("2d");
+        ctx.fillStyle = "#FFFFFF";
+        ctx.fillRect(0, 0, c.width, c.height);
+        ctx.drawImage(img, 40, 30, 400, 400);
+        ctx.fillStyle = "#19243A";
+        ctx.font = "bold 20px sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText(getShop().name, 240, 470);
+        ctx.fillStyle = "#2457E6";
+        ctx.font = "bold 16px sans-serif";
+        ctx.fillText(`UPI: ${getShop().upiId} · ₹${calcOrder().total}`, 240, 505);
+        const a = document.createElement("a");
+        a.href = c.toDataURL("image/png");
+        a.download = `${getShop().slug}-pay-qr.png`;
+        a.click();
+        showCheckoutCopyStatus("QR saved! Open UPI app -> Scan from Gallery.");
+      };
+      img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(xml);
+    }
+
     function simulateUpiLaunch(app, e) {
       e.preventDefault();
       state.pendingUpiApp = app;
@@ -3520,23 +3642,169 @@
       return shop.status === "suspended" || shop.daysLeft <= 0 || !shop.access.storefront;
     }
 
+    function clearUpiVerifyError() {
+      const el = document.getElementById("upi-verify-err");
+      if (el) { el.classList.add("hidden"); el.textContent = ""; }
+    }
+
+    async function rasterizeDocsToPayloadPages() {
+      const pages = [];
+      const bwFilter = "grayscale(100%) contrast(108%)";
+      for (const doc of state.docs) {
+        if (doc.isPassportPhoto) {
+          const srcCanvas = document.getElementById("passport-crop-canvas");
+          if (srcCanvas && srcCanvas.width > 0) {
+            const cols = 4, pw = 360, ph = 463, gap = 24;
+            const totalCnt = Number(doc.passportCount || state.passport?.count || 8);
+            const rows = Math.max(1, Math.ceil(totalCnt / cols));
+            const sheet = document.createElement("canvas");
+            sheet.width = cols * pw + (cols + 1) * gap;
+            sheet.height = Math.max(1200, rows * ph + (rows + 1) * gap);
+            const sctx = sheet.getContext("2d");
+            sctx.fillStyle = "#FFFFFF";
+            sctx.fillRect(0, 0, sheet.width, sheet.height);
+            for (let idx = 0; idx < totalCnt; idx++) {
+              const r = Math.floor(idx / cols), c = idx % cols;
+              sctx.drawImage(srcCanvas, gap + c * (pw + gap), gap + r * (ph + gap), pw, ph);
+            }
+            pages.push(sheet.toDataURL("image/jpeg", 0.9));
+          }
+        } else if (doc.pdfDoc) {
+          const maxP = Math.min(doc.totalPages || doc.pdfDoc.numPages || 1, 20);
+          for (let p = 1; p <= maxP; p++) {
+            try {
+              const page = await doc.pdfDoc.getPage(p);
+              const vp = page.getViewport({ scale: 1.5 });
+              const c = document.createElement("canvas");
+              c.width = vp.width;
+              c.height = vp.height;
+              const ctx = c.getContext("2d");
+              ctx.fillStyle = "#FFFFFF";
+              ctx.fillRect(0, 0, c.width, c.height);
+              await page.render({ canvasContext: ctx, viewport: vp }).promise;
+              if (doc.color === "bw") {
+                const bw = document.createElement("canvas");
+                bw.width = c.width; bw.height = c.height;
+                const bctx = bw.getContext("2d");
+                bctx.filter = bwFilter;
+                bctx.drawImage(c, 0, 0);
+                pages.push(bw.toDataURL("image/jpeg", 0.84));
+              } else {
+                pages.push(c.toDataURL("image/jpeg", 0.84));
+              }
+            } catch {}
+          }
+        } else if (doc.imgUrl) {
+          await new Promise(resolve => {
+            const img = new Image();
+            img.onload = () => {
+              const c = document.createElement("canvas");
+              const scale = Math.min(1, 1600 / Math.max(img.width || 1, img.height || 1));
+              c.width = Math.max(1, Math.round((img.width || 800) * scale));
+              c.height = Math.max(1, Math.round((img.height || 1000) * scale));
+              const ctx = c.getContext("2d");
+              ctx.fillStyle = "#FFFFFF";
+              ctx.fillRect(0, 0, c.width, c.height);
+              if (doc.color === "bw") ctx.filter = bwFilter;
+              ctx.drawImage(img, 0, 0, c.width, c.height);
+              pages.push(c.toDataURL("image/jpeg", 0.88));
+              resolve();
+            };
+            img.onerror = resolve;
+            img.src = doc.imgUrl;
+          });
+        }
+        if (pages.length >= 24) break;
+      }
+      return pages.slice(0, 24);
+    }
+
+    let customerOrderPollTimer = null;
+    function startCustomerOrderStatusPoll(orderNumber, shopSlug) {
+      if (customerOrderPollTimer) clearInterval(customerOrderPollTimer);
+      let ticks = 0;
+      customerOrderPollTimer = setInterval(async () => {
+        ticks++;
+        if (ticks > 90) { clearInterval(customerOrderPollTimer); return; }
+        try {
+          const res = await fetch(`/api/orders?shopSlug=${encodeURIComponent(shopSlug)}&orderNumber=${encodeURIComponent(orderNumber)}&t=${Date.now()}`, { cache: "no-store" });
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok || !data.order) return;
+          const liveOrd = data.order;
+          const idx = state.orders.findIndex(x => x.number === orderNumber);
+          if (idx >= 0) Object.assign(state.orders[idx], liveOrd);
+          if (liveOrd.status === "Completed") {
+            clearInterval(customerOrderPollTimer);
+            for (const d of state.docs) { d.buffer = null; d.pdfDoc = null; }
+            document.getElementById("track-timeline").innerHTML = `
+              <div class="space-y-1.5 text-[#19243A] fade-in">
+                <div><strong>1. Payment:</strong> Verified</div>
+                <div><strong>2. Sent to Printer:</strong> Printed via Blaze Print Bridge (${escapeXml(liveOrd.targetPrinter || "Printer")})</div>
+                <div class="rounded-xl bg-[#16A36A]/12 border border-[#16A36A]/30 px-2.5 py-2 font-bold text-[#16A36A]">
+                  Print Completed! Please collect your print from ${escapeXml(getShop().name)}.
+                </div>
+              </div>`;
+            showPrintCompleteModal(orderNumber, getShop().name);
+            renderShopDashboard();
+            persistState(true);
+          } else if (String(liveOrd.status || "").includes("Failed") || String(liveOrd.status || "").includes("Declined") || String(liveOrd.status || "").includes("Stopped")) {
+            clearInterval(customerOrderPollTimer);
+            document.getElementById("track-timeline").innerHTML = `
+              <div class="rounded-xl bg-[#E5484D]/10 border border-[#E5484D]/35 px-2.5 py-2 font-bold text-[#991B1B]">
+                ${escapeXml(liveOrd.status)}${liveOrd.errorReason ? `: ${escapeXml(liveOrd.errorReason)}` : ""}
+              </div>`;
+            const retryBox = document.getElementById("print-retry-box");
+            if (retryBox && String(liveOrd.status || "").includes("Failed")) retryBox.classList.remove("hidden");
+          } else {
+            document.getElementById("track-timeline").innerHTML = `
+              <div class="space-y-1 text-[#19243A]">
+                <div><strong>1. Order:</strong> ${escapeXml(orderNumber)}</div>
+                <div><strong>2. Live Status:</strong> <span class="font-bold text-[#2457E6]">${escapeXml(liveOrd.status)}</span> &rarr; ${escapeXml(liveOrd.targetPrinter || "Printer")}</div>
+                <div class="text-[11px] text-[#718096]">Waiting for physical printer / merchant confirmation...</div>
+              </div>`;
+          }
+        } catch {}
+      }, 2500);
+    }
+
     async function completeOrder(method) {
       unlockAudio();
       const shop = getShop();
+      if (!state.docs.length) {
+        document.getElementById("track-timeline").innerHTML = `<span class="font-bold text-[#E5484D]">Please upload a document or photo first.</span>`;
+        return;
+      }
       if (isShopPaused(shop)) {
         document.getElementById("track-timeline").innerHTML = `<span class="font-bold text-[#E5484D]">Print job paused: ${shop.name} subscription expired or suspended.</span>`;
         return;
       }
       if (!shop.printerOnline) {
-        document.getElementById("track-timeline").innerHTML = `<span class="font-bold text-[#E5484D]">Payment blocked: ${shop.name} printer / Blaze Print Bridge is currently offline.</span>`;
+        document.getElementById("track-timeline").innerHTML = `<span class="font-bold text-[#E5484D]">Order blocked: ${shop.name} printer / Blaze Print Bridge is currently offline.</span>`;
         return;
       }
+      let utrClean = "";
+      if (method === "UPI") {
+        const utrEl = document.getElementById("upi-utr-input");
+        utrClean = (utrEl ? utrEl.value : "").trim().replace(/\s+/g, "");
+        if (!/^[a-zA-Z0-9]{10,28}$/.test(utrClean)) {
+          const errEl = document.getElementById("upi-verify-err");
+          if (errEl) {
+            errEl.textContent = "Payment not verified: Enter your valid 10-28 digit UPI UTR / Reference ID after paying (or click Pay In-Store for merchant approval).";
+            errEl.classList.remove("hidden");
+          }
+          document.getElementById("payment-error-box").classList.remove("hidden");
+          if (utrEl) utrEl.focus();
+          return;
+        }
+      }
+      clearUpiVerifyError();
       const { total, lines } = calcOrder();
       const totalPagesCount = (lines || []).reduce((sum, l) => sum + Number(l.pages || 1), 0) || Math.max(1, state.docs.length);
       const totalCopiesCount = state.docs.reduce((sum, d) => sum + Math.max(1, Number(d.copies || 1)), 0) || 1;
       const hasPassport = state.docs.some(d => d.isPassportPhoto);
       const isPassportPaused = hasPassport && shop.passportPrintMode === "manual";
-      let isAuto = !isPassportPaused && shop.printMode === "automatic";
+      const isInStore = method === "IN_STORE";
+      let isAuto = !isInStore && !isPassportPaused && shop.printMode === "automatic";
       let num = `BLZ-2026-000${101 + state.orders.length}`;
       const hasColor = state.docs.some(d => d.color === "color" && !d.isPassportPhoto);
       const printType = hasPassport ? "Passport Photo" : (hasColor ? "A4 Colour" : "A4 B&W");
@@ -3547,34 +3815,20 @@
       const filesSummary = state.docs.map(d => d.isPassportPhoto ? `${d.name} (${d.paperType || "Premium Glossy"})` : d.name).join(", ");
       const upiAppUsed = state.pendingUpiApp || null;
       reportStorePresence("printing");
+      document.getElementById("track-timeline").innerHTML = `<span class="font-semibold text-[#2457E6]">Preparing encrypted temporary print stream (auto-purged immediately after print)...</span>`;
+      const payloadPages = await rasterizeDocsToPayloadPages();
 
-      let order = {
-        number: num, shopSlug: shop.slug,
-        files: filesSummary,
-        total, isPassportPhoto: hasPassport,
-        pagesCount: totalPagesCount, copiesCount: totalCopiesCount, printType,
-        targetPrinter,
-        createdAt: new Date().toISOString(),
-        status: isPassportPaused ? "Paused (Manual Action)" : (isAuto ? "Queued -> Printing" : "Awaiting Shop Approval")
-      };
-      let tx = {
-        txRef: `TXN-BLZ-${9003 + state.transactions.length}`,
-        shopSlug: shop.slug,
-        orderNumber: num,
-        method: method === "COUPON" ? "Coupon (₹0)" : `UPI (${upiAppUsed || "Verified"})`,
-        amount: total,
-        status: isPassportPaused ? "Paid · Job Hold" : "Paid · Docs Purged",
-        time: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
-      };
-
+      let order = null;
+      let tx = null;
       try {
         const res = await fetch("/api/orders", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
+          body: JSON.stringify({
             action: "create",
             shopSlug: shop.slug,
             method,
+            utrNumber: utrClean || undefined,
             upiApp: upiAppUsed,
             filesSummary,
             amountInr: total,
@@ -3585,26 +3839,30 @@
             copiesCount: totalCopiesCount,
             printType,
             sheetCount: Math.max(1, totalPagesCount),
-            couponCode: state.appliedCoupon?.code || undefined
+            couponCode: state.appliedCoupon?.code || undefined,
+            payloadPages
           })
         });
         const data = await res.json().catch(() => ({}));
-        if (!res.ok && data.error) {
-          document.getElementById("track-timeline").innerHTML = `<span class="font-bold text-[#E5484D]">${escapeXml(data.error)}</span>`;
+        if (!res.ok || !data.order) {
+          document.getElementById("track-timeline").innerHTML = `<span class="font-bold text-[#E5484D]">${escapeXml(data.error || "Order rejected — payment not confirmed.")}</span>`;
           return;
         }
-        if (res.ok && data.order) {
-          order = data.order;
-          num = order.number;
-          if (typeof data.isAuto === "boolean") isAuto = data.isAuto;
-          if (data.tx) tx = data.tx;
-        }
-      } catch {}
+        order = data.order;
+        num = order.number;
+        if (typeof data.isAuto === "boolean") isAuto = data.isAuto;
+        tx = data.tx;
+      } catch {
+        document.getElementById("track-timeline").innerHTML = `<span class="font-bold text-[#E5484D]">Network error verifying order with store server. Please retry.</span>`;
+        return;
+      }
 
       state.lastPaidOrder = order;
-      shop.revenueInr = Number(((shop.revenueInr || 0) + Number(order.total || 0)).toFixed(2));
+      if (!isInStore) {
+        shop.revenueInr = Number(((shop.revenueInr || 0) + Number(order.total || 0)).toFixed(2));
+      }
       state.orders.unshift(order);
-      state.transactions.unshift(tx);
+      if (tx) state.transactions.unshift(tx);
       state.pendingUpiApp = null;
       if (shop.inventory) {
         if (hasPassport) shop.inventory.glossySheets = Math.max(0, shop.inventory.glossySheets - 1);
@@ -3612,49 +3870,30 @@
       }
       document.getElementById("payment-error-box").classList.add("hidden");
       document.getElementById("upi-return-note").classList.add("hidden");
+      if (document.getElementById("upi-utr-input")) document.getElementById("upi-utr-input").value = "";
       const retryBox = document.getElementById("print-retry-box");
       const retryMsg = document.getElementById("print-retry-msg");
       const flagFailBtn = document.getElementById("btn-report-print-fail");
       document.getElementById("track-order-id").textContent = num;
-      document.getElementById("track-timeline").innerHTML = `
-        <div class="space-y-1 text-[#19243A]">
-          <div><strong>1. Payment:</strong> ${method === "COUPON" ? "Coupon Verified (₹0)" : `UPI Paid (₹${total})`}</div>
-          <div><strong>2. Sent to Shop PC:</strong> ${order.status} &rarr; <span class="text-[#2457E6] font-semibold">${escapeXml(order.targetPrinter || "Default Printer")}</span></div>
-          <div><strong>3. Track URL:</strong> <span class="text-[#2457E6] font-semibold">/track/${num.toLowerCase()}-sec</span></div>
-        </div>
-      `;
+      document.getElementById("track-timeline").innerHTML = isInStore
+        ? `<div class="space-y-1 text-[#19243A]">
+            <div><strong>1. In-Store Request Sent:</strong> &#8377;${total} counter approval requested on ${escapeXml(shop.name)} Admin Panel.</div>
+            <div><strong>2. Status:</strong> <span class="font-bold text-[#B45309]">Awaiting Merchant Approval (In-Store)</span></div>
+            <div class="text-[11px] text-[#718096]">Ask the shop owner to click "Approve &amp; Print Now" on their screen.</div>
+          </div>`
+        : `<div class="space-y-1 text-[#19243A]">
+            <div><strong>1. Payment:</strong> ${method === "COUPON" ? "Coupon Verified (₹0)" : `UPI UTR ${escapeXml(utrClean)} Received (₹${total})`}</div>
+            <div><strong>2. Dispatched to Print Bridge:</strong> <span class="font-bold text-[#2457E6]">${escapeXml(order.status)}</span> &rarr; ${escapeXml(order.targetPrinter || "Default Printer")}</div>
+            <div><strong>3. Track URL:</strong> <span class="text-[#2457E6] font-semibold">/track/${num.toLowerCase()}-sec</span></div>
+          </div>`;
       if (retryBox && retryMsg && flagFailBtn) {
-        retryBox.classList.remove("hidden");
-        retryMsg.textContent = "Payment received! If the printer has an error or paper doesn't come out, click Retry Print (free) below.";
-        flagFailBtn.classList.remove("hidden");
+        retryBox.classList.toggle("hidden", isInStore);
+        retryMsg.textContent = "UTR submitted & queued to Print Bridge! Once the physical printer finishes, confirmation will appear automatically.";
+        flagFailBtn.classList.toggle("hidden", isInStore);
       }
-      if (isAuto) {
-        setTimeout(() => {
-          const curOrder = state.orders.find(x => x.number === num) || order;
-          if (String(curOrder.status || "").includes("Failed") || String(curOrder.status || "").includes("Stopped")) return;
-          curOrder.status = "Completed";
-          // Enforce zero-storage document purge once print finishes cleanly
-          for (const d of state.docs) { d.buffer = null; d.pdfDoc = null; }
-          document.getElementById("track-timeline").innerHTML = `
-            <div class="space-y-1.5 text-[#19243A] fade-in">
-              <div><strong>1. Payment:</strong> ${method === "COUPON" ? "Coupon Verified (₹0)" : `UPI Paid (₹${total})`}</div>
-              <div><strong>2. Sent to Computer:</strong> Dispatched via Blaze Print Bridge (${escapeXml(curOrder.targetPrinter || "Printer")})</div>
-              <div class="rounded-xl bg-[#16A36A]/12 border border-[#16A36A]/30 px-2.5 py-2 font-bold text-[#16A36A]">
-                Print Completed! Please collect your print from the shop (${escapeXml(shop.name)}).
-              </div>
-            </div>
-          `;
-          if (retryBox && retryMsg) {
-            retryBox.classList.remove("hidden");
-            retryMsg.textContent = "Didn't collect your sheet or printer jammed? You can still Retry Print once without paying again.";
-          }
-          showPrintCompleteModal(num, shop.name);
-          renderShopDashboard();
-          persistState();
-        }, 900);
-      }
+      startCustomerOrderStatusPoll(num, shop.slug);
       renderShopDashboard();
-      persistState();
+      persistState(true);
     }
 
     async function reportPrintFailedFromCustomer() {
@@ -4010,11 +4249,59 @@
       document.getElementById("coupon-bypass-box").classList.toggle("hidden", !isFree);
       document.getElementById("pay-amt-label").innerHTML = `&#8377;${total}`;
       document.getElementById("pay-upi-id").textContent = shop.upiId;
-      const returnUrl = window.location.href.split("#")[0];
-      const q = `pa=${encodeURIComponent(shop.upiId)}&pn=${encodeURIComponent(shop.name)}&am=${total}&cu=INR&tr=${encodeURIComponent("BLZ-" + Date.now())}&tn=${encodeURIComponent("Blaze Print Order")}&url=${encodeURIComponent(returnUrl)}`;
-      document.getElementById("upi-phonepe").href = `phonepe://pay?${q}`;
-      document.getElementById("upi-gpay").href = `tez://upi/pay?${q}`;
-      document.getElementById("upi-paytm").href = `paytmmp://pay?${q}`;
+      const cleanAmt = Number(total || 0).toFixed(2).replace(/\.00$/, "");
+      const upiDeepQuery = `pa=${encodeURIComponent(shop.upiId)}&pn=${encodeURIComponent(shop.name)}&am=${encodeURIComponent(cleanAmt)}&cu=INR&tn=${encodeURIComponent("Blaze Print Order")}`;
+      const upiRawUri = `upi://pay?${upiDeepQuery}`;
+      const qrBoxEl = document.getElementById("checkout-upi-qr");
+      if (qrBoxEl) qrBoxEl.innerHTML = buildRealQrSvgString(upiRawUri, 84);
+      const copyPhBtn = document.getElementById("checkout-copy-phone-btn");
+      const phClean = cleanDisplayPhone(shop.phone);
+      if (copyPhBtn) {
+        copyPhBtn.classList.toggle("hidden", !phClean);
+        if (phClean) copyPhBtn.textContent = `Copy ${phClean}`;
+      }
+
+      const ua = navigator.userAgent || "";
+      const isAndroid = /android/i.test(ua);
+      const isSamsungDevice = /samsung|sm-/i.test(ua);
+      const isIOS = /iphone|ipad|ipod/i.test(ua);
+      const devBadge = document.getElementById("device-upi-badge");
+      if (devBadge) {
+        devBadge.textContent = isSamsungDevice ? "Samsung / Android Apps Ready" : (isAndroid ? "Android UPI Apps Detected" : (isIOS ? "iOS UPI Apps + Pay-by-Number" : "Desktop QR Ready (Scan on Phone)"));
+      }
+      const samsungBtn = document.getElementById("upi-samsung");
+      if (samsungBtn) samsungBtn.classList.toggle("hidden", isIOS);
+
+      const chooserHref = isAndroid
+        ? `intent://pay?${upiDeepQuery}#Intent;scheme=upi;S.browser_fallback_url=${encodeURIComponent(window.location.href)};end`
+        : upiRawUri;
+      const samsungHref = isAndroid
+        ? `intent://pay?${upiDeepQuery}#Intent;scheme=upi;package=com.samsung.android.spay;end`
+        : upiRawUri;
+      const paytmHref = isAndroid
+        ? `intent://pay?${upiDeepQuery}#Intent;scheme=upi;package=net.one97.paytm;end`
+        : `paytmmp://upi/pay?${upiDeepQuery}`;
+      const bhimHref = isAndroid
+        ? `intent://pay?${upiDeepQuery}#Intent;scheme=upi;package=in.org.npci.upiapp;end`
+        : upiRawUri;
+      const amazonHref = isAndroid
+        ? `intent://pay?${upiDeepQuery}#Intent;scheme=upi;package=in.amazon.mShop.android.shopping;end`
+        : upiRawUri;
+      const phonepeHref = isAndroid
+        ? `intent://pay?${upiDeepQuery}#Intent;scheme=upi;package=com.phonepe.app;end`
+        : `phonepe://pay?${upiDeepQuery}`;
+      const gpayHref = isAndroid
+        ? `intent://upi/pay?${upiDeepQuery}#Intent;scheme=tez;package=com.google.android.apps.nbu.paisa.user;end`
+        : `tez://upi/pay?${upiDeepQuery}`;
+
+      const setHref = (id, h) => { const el = document.getElementById(id); if (el) el.href = h; };
+      setHref("upi-system-chooser", chooserHref);
+      setHref("upi-samsung", samsungHref);
+      setHref("upi-gpay", gpayHref);
+      setHref("upi-paytm", paytmHref);
+      setHref("upi-bhim", bhimHref);
+      setHref("upi-amazon", amazonHref);
+      setHref("upi-phonepe", phonepeHref);
 
       runPreflightValidation(doc);
     }
@@ -5285,7 +5572,8 @@ if (Get-Command Get-Printer -ErrorAction SilentlyContinue) { Get-Printer | Selec
                     </div>
                   </div>
                   <div class="flex flex-wrap items-center gap-1.5 shrink-0">
-                    <span class="font-bold text-[11px] ${String(o.status).includes("Failed") ? "text-[#E5484D]" : (String(o.status).includes("Stopped") || String(o.status).includes("Paused") ? "text-[#B45309]" : o.status === "Completed" ? "text-[#16A36A]" : "text-[#2457E6]")}">${escapeXml(o.status)}${(o.retryCount || 0) > 0 ? ` (Retry #${o.retryCount})` : ""}</span>
+                    <span class="font-bold text-[11px] ${String(o.status).includes("Failed") || String(o.status).includes("Declined") ? "text-[#E5484D]" : (String(o.status).includes("Stopped") || String(o.status).includes("Paused") || String(o.status).includes("Awaiting Merchant") ? "text-[#B45309]" : o.status === "Completed" ? "text-[#16A36A]" : "text-[#2457E6]")}">${escapeXml(o.status)}${(o.retryCount || 0) > 0 ? ` (Retry #${o.retryCount})` : ""}</span>
+                    ${String(o.status).includes("Awaiting Merchant") ? `<button type="button" onclick="approveInStoreOrderNow('${escapeXml(o.number)}')" class="px-2.5 py-1 rounded-lg bg-[#16A36A] text-white font-extrabold text-[11px]">Approve &amp; Print</button><button type="button" onclick="declineInStoreOrderNow('${escapeXml(o.number)}')" class="px-2 py-1 rounded-lg bg-[#FFF5F5] border border-[#E5484D]/35 text-[#E5484D] font-bold text-[11px]">Decline</button>` : ""}
                     <button type="button" onclick="openInvoiceModal('${escapeXml(o.number)}')" class="px-2.5 py-1 rounded-lg bg-white border border-[#E7ECF4] text-[#19243A] font-bold text-[11px]">Invoice</button>
                     <button type="button" onclick="retryShopOrder('${escapeXml(o.number)}')" class="px-2.5 py-1 rounded-lg bg-[#FFC928] text-[#19243A] font-extrabold text-[11px]">Retry Print</button>
                     <button type="button" onclick="triggerOrderAction('${escapeXml(o.number)}','print')" class="px-2.5 py-1 rounded-lg bg-[#2457E6] text-white font-bold text-[11px]">Print</button>
@@ -5587,7 +5875,8 @@ if (Get-Command Get-Printer -ErrorAction SilentlyContinue) { Get-Printer | Selec
                 <div class="text-[#718096]">${escapeXml(o.files)} &middot; &#8377;${o.total}${o.targetPrinter ? ` &middot; <span class="text-[#2457E6] font-semibold">${escapeXml(o.targetPrinter)}</span>` : ''}</div>
               </div>
               <div class="flex flex-wrap items-center gap-1.5">
-                <span class="font-bold ${String(o.status).includes('Failed') ? 'text-[#E5484D]' : (String(o.status).includes('Stopped') || String(o.status).includes('Paused') ? 'text-[#B45309]' : o.status === 'Completed' ? 'text-[#16A36A]' : 'text-[#2457E6]')}">${escapeXml(o.status)}</span>
+                <span class="font-bold ${String(o.status).includes('Failed') || String(o.status).includes('Declined') ? 'text-[#E5484D]' : (String(o.status).includes('Stopped') || String(o.status).includes('Paused') || String(o.status).includes('Awaiting Merchant') ? 'text-[#B45309]' : o.status === 'Completed' ? 'text-[#16A36A]' : 'text-[#2457E6]')}">${escapeXml(o.status)}</span>
+                ${String(o.status).includes('Awaiting Merchant') ? `<button type="button" onclick="approveInStoreOrderNow('${escapeXml(o.number)}')" class="px-2 py-1 rounded-lg bg-[#16A36A] text-white font-extrabold text-[11px]">Approve &amp; Print</button><button type="button" onclick="declineInStoreOrderNow('${escapeXml(o.number)}')" class="px-2 py-1 rounded-lg bg-[#FFF5F5] border border-[#E5484D]/35 text-[#E5484D] font-bold text-[11px]">Decline</button>` : ''}
                 <button type="button" onclick="retryShopOrder('${escapeXml(o.number)}')" class="px-2 py-1 rounded-lg bg-[#FFC928] text-[#19243A] font-extrabold text-[11px]">Retry Print</button>
                 <button type="button" onclick="triggerOrderAction('${escapeXml(o.number)}','print')" class="px-2 py-1 rounded-lg bg-[#2457E6] text-white font-bold text-[11px]">Print Now</button>
                 <button type="button" onclick="triggerOrderAction('${escapeXml(o.number)}','fail')" class="px-2 py-1 rounded-lg bg-[#FFF5F5] border border-[#E5484D]/35 text-[#E5484D] font-bold text-[11px]">Mark Failed</button>
@@ -5597,6 +5886,7 @@ if (Get-Command Get-Printer -ErrorAction SilentlyContinue) { Get-Printer | Selec
         : `<div class="text-[#718096]">No matching orders for this filter.</div>`;
 
       renderShopRetryBanner(shop, shopOrdersAll);
+      renderMerchantApprovalPopup(shop, shopOrdersAll);
 
       const reportsBody = document.getElementById("shop-reports-body");
       if (reportsBody) {
@@ -5831,10 +6121,98 @@ if (Get-Command Get-Printer -ErrorAction SilentlyContinue) { Get-Printer | Selec
       persistState();
     }
 
-    function toggleShopPrinter() {
+    let activePendingPopupOrderNum = null;
+    function renderMerchantApprovalPopup(shop, shopOrdersAll) {
+      const modal = document.getElementById("merchant-instore-popup");
+      const details = document.getElementById("instore-popup-details");
+      if (!modal || !details) return;
+      if (state.view !== "shop") {
+        modal.classList.add("hidden"); modal.classList.remove("flex");
+        return;
+      }
+      const pending = (shopOrdersAll || []).find(o => String(o.status || "") === "Awaiting Merchant Approval (In-Store)" && !o.inStoreDismissed);
+      if (!pending) {
+        activePendingPopupOrderNum = null;
+        modal.classList.add("hidden"); modal.classList.remove("flex");
+        return;
+      }
+      activePendingPopupOrderNum = pending.number;
+      details.innerHTML = `
+        <div><strong>Order:</strong> ${escapeXml(pending.number)}</div>
+        <div><strong>Files:</strong> ${escapeXml(pending.files)} (${pending.pagesCount || 1} pg &middot; ${pending.copiesCount || 1}x)</div>
+        <div><strong>Amount to Collect at Counter:</strong> <span class="text-sm font-extrabold text-[#2457E6]">&#8377;${pending.total}</span></div>
+        <div><strong>Target Printer:</strong> ${escapeXml(pending.targetPrinter || "Default Printer")}</div>`;
+      modal.classList.remove("hidden"); modal.classList.add("flex");
+    }
+
+    function dismissInStorePopup() {
+      const o = state.orders.find(x => x.number === activePendingPopupOrderNum);
+      if (o) o.inStoreDismissed = true;
+      const modal = document.getElementById("merchant-instore-popup");
+      if (modal) { modal.classList.add("hidden"); modal.classList.remove("flex"); }
+    }
+
+    async function approveInStoreOrderNow(orderNumOverride) {
+      const num = orderNumOverride || activePendingPopupOrderNum;
+      if (!num) return;
+      const shop = getShop();
+      const o = state.orders.find(x => x.number === num && x.shopSlug === shop.slug);
+      try {
+        const res = await fetch("/api/orders", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ action: "verify_and_print", shopSlug: shop.slug, orderNumber: num })
+        });
+        const data = await res.json().catch(() => ({}));
+        if (res.ok && data.order && o) Object.assign(o, data.order);
+        if (res.ok && data.tx) state.transactions.unshift(data.tx);
+        if (res.ok && o) shop.revenueInr = Number(((shop.revenueInr || 0) + Number(o.total || 0)).toFixed(2));
+      } catch {}
+      const modal = document.getElementById("merchant-instore-popup");
+      if (modal) { modal.classList.add("hidden"); modal.classList.remove("flex"); }
+      renderShopDashboard();
+      persistState(true);
+    }
+
+    async function declineInStoreOrderNow(orderNumOverride) {
+      const num = orderNumOverride || activePendingPopupOrderNum;
+      if (!num) return;
+      const shop = getShop();
+      const o = state.orders.find(x => x.number === num && x.shopSlug === shop.slug);
+      if (o) o.status = "Declined (Unpaid)";
+      try {
+        const res = await fetch("/api/orders", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ action: "decline_instore", shopSlug: shop.slug, orderNumber: num })
+        });
+        const data = await res.json().catch(() => ({}));
+        if (res.ok && data.order && o) Object.assign(o, data.order);
+      } catch {}
+      const modal = document.getElementById("merchant-instore-popup");
+      if (modal) { modal.classList.add("hidden"); modal.classList.remove("flex"); }
+      renderShopDashboard();
+      persistState(true);
+    }
+
+    async function toggleShopPrinter() {
       const s = getShop();
       s.printerOnline = !s.printerOnline;
-      renderAll();
+      if (s.printerOnline) s.bridgeLastSeen = new Date().toISOString();
+      renderAll(true);
+      try {
+        await fetch("/api/bridge/heartbeat", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            shopSlug: s.slug,
+            status: s.printerOnline ? "online" : "offline",
+            online: s.printerOnline,
+            printers: s.detectedPrinters || []
+          })
+        });
+      } catch {}
+      persistState();
     }
 
     function updateOnboardingMode(mode) {
@@ -6389,7 +6767,7 @@ if (Get-Command Get-Printer -ErrorAction SilentlyContinue) { Get-Printer | Selec
         pullStateFromServer();
         if (state.view === "customer") reportStorePresence();
       }
-    }, 6000);
+    }, 15000);
 
     window.addEventListener("popstate", () => {
       const r = extractUrlRouteInfo();
