@@ -3650,6 +3650,14 @@
     async function rasterizeDocsToPayloadPages() {
       const pages = [];
       const bwFilter = "grayscale(100%) contrast(108%)";
+      const pushPage = (doc, dataUrl, isPassport) => {
+        pages.push({
+          dataUrl,
+          color: isPassport ? "color" : (doc.color || "bw"),
+          paperSize: doc.paperSize || "A4",
+          orientation: doc.orientation || "portrait"
+        });
+      };
       for (const doc of state.docs) {
         if (doc.isPassportPhoto) {
           const srcCanvas = document.getElementById("passport-crop-canvas");
@@ -3667,7 +3675,7 @@
               const r = Math.floor(idx / cols), c = idx % cols;
               sctx.drawImage(srcCanvas, gap + c * (pw + gap), gap + r * (ph + gap), pw, ph);
             }
-            pages.push(sheet.toDataURL("image/jpeg", 0.9));
+            pushPage(doc, sheet.toDataURL("image/jpeg", 0.9), true);
           }
         } else if (doc.pdfDoc) {
           const maxP = Math.min(doc.totalPages || doc.pdfDoc.numPages || 1, 20);
@@ -3688,9 +3696,9 @@
                 const bctx = bw.getContext("2d");
                 bctx.filter = bwFilter;
                 bctx.drawImage(c, 0, 0);
-                pages.push(bw.toDataURL("image/jpeg", 0.84));
+                pushPage(doc, bw.toDataURL("image/jpeg", 0.84), false);
               } else {
-                pages.push(c.toDataURL("image/jpeg", 0.84));
+                pushPage(doc, c.toDataURL("image/jpeg", 0.84), false);
               }
             } catch {}
           }
@@ -3707,7 +3715,7 @@
               ctx.fillRect(0, 0, c.width, c.height);
               if (doc.color === "bw") ctx.filter = bwFilter;
               ctx.drawImage(img, 0, 0, c.width, c.height);
-              pages.push(c.toDataURL("image/jpeg", 0.88));
+              pushPage(doc, c.toDataURL("image/jpeg", 0.88), false);
               resolve();
             };
             img.onerror = resolve;

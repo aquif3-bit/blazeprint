@@ -44,12 +44,13 @@ export async function GET(req: Request) {
         !o.status.includes("Completed") &&
         !o.status.includes("Stopped") &&
         !o.status.includes("Failed") &&
+        !o.status.includes("Declined") &&
         !o.status.includes("Paused") &&
         !o.status.includes("Awaiting")
     ).slice(0, 10);
 
     // Attach ephemeral printable page payloads (never stored in platform state)
-    const orderNums = jobs.map((j) => j.number);
+    const orderNums = jobs.map((j) => String(j.number || "")).filter(Boolean);
     const payloadMap = new Map<string, unknown>();
     if (orderNums.length > 0) {
       try {
@@ -66,7 +67,7 @@ export async function GET(req: Request) {
 
     const enrichedJobs = jobs.map((j) => ({
       ...j,
-      payloadPages: payloadMap.get(j.number) ?? null,
+      payloadPages: payloadMap.get(String(j.number || "")) ?? null,
     }));
 
     return NextResponse.json(
