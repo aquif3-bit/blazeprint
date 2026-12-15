@@ -3100,7 +3100,7 @@
       const doc = getActiveDoc();
       const activeColor = doc ? doc.color : "bw";
       const activeSides = doc ? doc.sidedness : "single";
-      document.getElementById("editing-doc-name").textContent = doc ? doc.name : "Upload a document to configure";
+      document.getElementById("editing-doc-name").textContent = doc ? doc.name : "Select or upload file";
       document.getElementById("editing-doc-pages").textContent = doc ? `${doc.totalPages} pages` : "0 pages";
       document.getElementById("pref-size").value = doc ? doc.paperSize : "A4";
       document.getElementById("pref-orient").value = doc ? doc.orientation : "portrait";
@@ -3131,8 +3131,8 @@
       renderPreviewCanvas();
       renderPricingAndCheckout();
       renderAboutSection();
-      renderShopDashboard();
-      renderMasterCenter();
+      if (state.view === "shop") renderShopDashboard();
+      if (state.view === "master") renderMasterCenter();
       persistState(Boolean(skipCloudPush));
     }
 
@@ -3301,9 +3301,10 @@
       const res = await authenticateWithServer(email, pass);
       if (res && res.role) {
         err.classList.add("hidden");
+        state.role = res.role;
         if (res.shopSlug) state.shopSlug = res.shopSlug;
-        signInAs(res.role);
         await pullStateFromServer();
+        signInAs(res.role);
         renderAll(true);
         return;
       }
@@ -3362,9 +3363,10 @@
       const res = await authenticateWithServer(email, pass);
       if (res && res.role) {
         err.classList.add("hidden");
+        state.role = res.role;
         if (res.shopSlug) state.shopSlug = res.shopSlug;
-        signInAs(res.role);
         await pullStateFromServer();
+        signInAs(res.role);
         renderAll(true);
         return;
       }
@@ -3784,7 +3786,8 @@ if (Get-Command Get-Printer -ErrorAction SilentlyContinue) { Get-Printer | Selec
       document.getElementById("shop-dash-title").textContent = `${shop.name} — Shop Dashboard`;
       const kpiOrd = document.getElementById("kpi-shop-orders");
       if (kpiOrd) kpiOrd.textContent = String(shopOrdersAll.length);
-      document.getElementById("kpi-shop-rev").innerHTML = `&#8377;${shop.revenueInr.toLocaleString("en-IN")}`;
+      const shopRevenue = Number(shop.revenueInr || 0);
+      document.getElementById("kpi-shop-rev").innerHTML = `&#8377;${shopRevenue.toLocaleString("en-IN")}`;
       const bridgeBadge = document.getElementById("shop-bridge-badge");
       const bridgeBtn = document.getElementById("shop-bridge-toggle");
       const bridgeKpi = document.getElementById("shop-kpi-bridge");
@@ -3868,7 +3871,7 @@ if (Get-Command Get-Printer -ErrorAction SilentlyContinue) { Get-Printer | Selec
       if (prnNote) prnNote.innerHTML = printers.length
         ? `Active Routing: <strong>B&amp;W</strong> &rarr; ${routes.bw || printers[0]} &middot; <strong>Colour</strong> &rarr; ${routes.color || printers[0]} &middot; <strong>Passport</strong> &rarr; ${routes.passport || printers[0]}`
         : `No printers added yet. Download the Print Bridge Install/Uninstall script above or add a printer name here to enable automatic routing.`;
-      document.getElementById("adm-coupon-list").innerHTML = shop.coupons.map(c =>
+      document.getElementById("adm-coupon-list").innerHTML = (shop.coupons || []).map(c =>
         `<span class="px-2.5 py-1 rounded-full bg-[#F5F8FF] border border-[#E7ECF4] font-semibold">${c.code} (${c.type === "free" ? "Free" : "₹" + c.value})</span>`
       ).join("");
       const fMode = state.orderFilter || "all";
@@ -3900,7 +3903,7 @@ if (Get-Command Get-Printer -ErrorAction SilentlyContinue) { Get-Printer | Selec
         reportsBody.innerHTML = `
           <div class="rounded-2xl border border-[#E7ECF4] bg-[#F5F8FF] p-3 space-y-1">
             <div class="text-[#718096]">Total Shop Revenue</div>
-            <div class="text-xl font-extrabold text-[#2457E6]">&#8377;${shop.revenueInr.toLocaleString("en-IN")}</div>
+            <div class="text-xl font-extrabold text-[#2457E6]">&#8377;${Number(shop.revenueInr || 0).toLocaleString("en-IN")}</div>
             <div class="text-[11px] text-[#16A36A] font-semibold">${paidTx} verified payment(s)</div>
           </div>
           <div class="rounded-2xl border border-[#E7ECF4] bg-[#F5F8FF] p-3 space-y-1">
@@ -4315,10 +4318,11 @@ if (Get-Command Get-Printer -ErrorAction SilentlyContinue) { Get-Printer | Selec
       });
 
       document.getElementById("m-kpi-shops").textContent = String(SHOPS.length);
-      document.getElementById("m-kpi-sub-rev").innerHTML = `&#8377;${state.platform.subscriptionRevenueInr.toLocaleString("en-IN")}`;
-      const totalPrintRev = SHOPS.reduce((sum, s) => sum + s.revenueInr, 0);
+      const subRev = Number(state.platform.subscriptionRevenueInr || 0);
+      document.getElementById("m-kpi-sub-rev").innerHTML = `&#8377;${subRev.toLocaleString("en-IN")}`;
+      const totalPrintRev = SHOPS.reduce((sum, s) => sum + Number(s.revenueInr || 0), 0);
       document.getElementById("m-kpi-print-rev").innerHTML = `&#8377;${totalPrintRev.toLocaleString("en-IN")}`;
-      const attentionShops = SHOPS.filter(s => s.daysLeft <= 7);
+      const attentionShops = SHOPS.filter(s => Number(s.daysLeft ?? 30) <= 7);
       document.getElementById("m-kpi-expiring").textContent = String(attentionShops.length);
       document.getElementById("m-base-plan-lbl").textContent = String(state.platform.baseMonthlyPrice);
       document.getElementById("m-upi-id").value = state.platform.upiId;
@@ -4373,10 +4377,13 @@ if (Get-Command Get-Printer -ErrorAction SilentlyContinue) { Get-Printer | Selec
         : `<div class="font-bold text-[#16A36A]">All stores have active subscriptions (&gt; 7 days remaining).</div>`;
 
       document.getElementById("master-revenue-table").innerHTML = SHOPS.map(s => {
-        const pct = Math.min(100, Math.round((s.revenueInr / Math.max(1, totalPrintRev)) * 100));
+        const rev = Number(s.revenueInr || 0);
+        const plan = Number(s.planRate || 499);
+        const days = Number(s.daysLeft ?? 30);
+        const pct = Math.min(100, Math.round((rev / Math.max(1, totalPrintRev)) * 100));
         return `
           <div class="rounded-xl bg-[#F5F8FF] border border-[#E7ECF4] p-2.5 space-y-1">
-            <div class="flex justify-between"><span><strong>${s.name}</strong> (${s.daysLeft}d left &middot; &#8377;${s.planRate}/mo)</span><span class="font-extrabold text-[#2457E6]">&#8377;${s.revenueInr.toLocaleString("en-IN")}</span></div>
+            <div class="flex justify-between"><span><strong>${escapeXml(s.name)}</strong> (${days}d left &middot; &#8377;${plan}/mo)</span><span class="font-extrabold text-[#2457E6]">&#8377;${rev.toLocaleString("en-IN")}</span></div>
             <div class="h-2 w-full rounded-full bg-white overflow-hidden"><div class="h-full bg-[#2457E6] rounded-full" style="width:${pct}%"></div></div>
           </div>
         `;
@@ -4385,19 +4392,22 @@ if (Get-Command Get-Printer -ErrorAction SilentlyContinue) { Get-Printer | Selec
       const predEl = document.getElementById("master-predictive-list");
       const projLbl = document.getElementById("m-projected-rev");
       if (predEl && projLbl) {
-        const projected = SHOPS.reduce((sum, s) => sum + (s.revenueInr > 0 ? s.planRate : 0), 0);
+        const projected = SHOPS.reduce((sum, s) => sum + (Number(s.revenueInr || 0) > 0 ? Number(s.planRate || 499) : 0), 0);
         projLbl.innerHTML = `30d Forecast: &#8377;${projected.toLocaleString("en-IN")}`;
         predEl.innerHTML = SHOPS.map(s => {
-          const risk = s.daysLeft <= 0 ? "Critical (Expired)" : s.daysLeft <= 7 ? "High Risk (<7d)" : "Healthy";
-          const riskCls = s.daysLeft <= 0 ? "text-[#E5484D]" : s.daysLeft <= 7 ? "text-[#B45309]" : "text-[#16A36A]";
+          const rev = Number(s.revenueInr || 0);
+          const plan = Number(s.planRate || 499);
+          const days = Number(s.daysLeft ?? 30);
+          const risk = days <= 0 ? "Critical (Expired)" : days <= 7 ? "High Risk (<7d)" : "Healthy";
+          const riskCls = days <= 0 ? "text-[#E5484D]" : days <= 7 ? "text-[#B45309]" : "text-[#16A36A]";
           return `
             <div class="rounded-xl border border-[#E7ECF4] bg-[#F5F8FF] p-2.5 flex flex-wrap items-center justify-between gap-2">
               <div>
-                <strong>${s.name}</strong> &middot; <span class="font-bold ${riskCls}">${risk}</span>
-                <div class="text-[#718096]">Est. Renewal: &#8377;${s.planRate} &middot; Print Demand: &#8377;${s.revenueInr.toLocaleString("en-IN")}</div>
+                <strong>${escapeXml(s.name)}</strong> &middot; <span class="font-bold ${riskCls}">${risk}</span>
+                <div class="text-[#718096]">Est. Renewal: &#8377;${plan} &middot; Print Demand: &#8377;${rev.toLocaleString("en-IN")}</div>
               </div>
               <button type="button" onclick="sendRenewalOutreach('${s.slug}', this)" class="px-3 py-1 rounded-full bg-[#2457E6] text-white font-bold text-[11px]">
-                ${s.daysLeft <= 7 ? "Send Renewal Reminder" : "Healthy · Notify"}
+                ${days <= 7 ? "Send Renewal Reminder" : "Healthy · Notify"}
               </button>
             </div>`;
         }).join("");

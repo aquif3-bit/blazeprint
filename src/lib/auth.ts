@@ -276,6 +276,16 @@ export function getSeedPlatformState(): PlatformState {
   };
 }
 
+function cleanTextMojibake(val: string | undefined | null): string {
+  return String(val || "")
+    .replace(/â€”/g, "—")
+    .replace(/â€“/g, "–")
+    .replace(/â€¢/g, "•")
+    .replace(/â‚¹/g, "₹")
+    .replace(/Â·/g, "·")
+    .replace(/â†’/g, "→");
+}
+
 export function normalizePlatformState(raw: unknown): PlatformState {
   const seed = getSeedPlatformState();
   const src = (raw && typeof raw === "object" ? raw : {}) as Partial<PlatformState>;
@@ -284,8 +294,14 @@ export function normalizePlatformState(raw: unknown): PlatformState {
   const normalizedShops: StoreRecord[] = shops.map((s) => ({
     ...seed.shops[0],
     ...s,
+    name: cleanTextMojibake(s.name) || seed.shops[0].name,
+    address: cleanTextMojibake(s.address),
+    welcome: cleanTextMojibake(s.welcome),
     lat: typeof s.lat === "number" && Number.isFinite(s.lat) ? s.lat : null,
     lng: typeof s.lng === "number" && Number.isFinite(s.lng) ? s.lng : null,
+    daysLeft: Number.isFinite(Number(s.daysLeft)) ? Number(s.daysLeft) : 30,
+    planRate: Number.isFinite(Number(s.planRate)) ? Number(s.planRate) : 499,
+    revenueInr: Number.isFinite(Number(s.revenueInr)) ? Number(s.revenueInr) : 0,
     pairingCode: s.pairingCode || generatePairingCode(s.slug),
     detectedPrinters: Array.isArray(s.detectedPrinters) ? s.detectedPrinters : [],
     printerRoutes: {
@@ -308,12 +324,23 @@ export function normalizePlatformState(raw: unknown): PlatformState {
     coupons: Array.isArray(s.coupons) ? s.coupons : [],
   }));
 
+  const rawPlat = src.platform || ({} as Partial<PlatformState["platform"]>);
   return {
     shops: normalizedShops,
     platform: {
       ...seed.platform,
-      ...(src.platform || {}),
-      shopFaqs: Array.isArray(src.platform?.shopFaqs) ? src.platform.shopFaqs : seed.platform.shopFaqs,
+      ...rawPlat,
+      subscriptionRevenueInr: Number.isFinite(Number(rawPlat.subscriptionRevenueInr))
+        ? Number(rawPlat.subscriptionRevenueInr)
+        : seed.platform.subscriptionRevenueInr,
+      baseMonthlyPrice: Number.isFinite(Number(rawPlat.baseMonthlyPrice))
+        ? Number(rawPlat.baseMonthlyPrice)
+        : seed.platform.baseMonthlyPrice,
+      aboutCompany: cleanTextMojibake(rawPlat.aboutCompany) || seed.platform.aboutCompany,
+      aboutTitle: cleanTextMojibake(rawPlat.aboutTitle) || seed.platform.aboutTitle,
+      aboutHow: cleanTextMojibake(rawPlat.aboutHow) || seed.platform.aboutHow,
+      aboutWhy: cleanTextMojibake(rawPlat.aboutWhy) || seed.platform.aboutWhy,
+      shopFaqs: Array.isArray(rawPlat.shopFaqs) ? rawPlat.shopFaqs : seed.platform.shopFaqs,
     },
     pendingShops: Array.isArray(src.pendingShops) ? src.pendingShops : [],
     orders: Array.isArray(src.orders) ? src.orders : [],
