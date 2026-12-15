@@ -10,7 +10,9 @@ export const dynamic = "force-dynamic";
 export async function POST(req: Request) {
   try {
     const body = (await req.json()) as {
-      action?: "create" | "payment_failed";
+      action?: "create" | "payment_failed" | "retry" | "mark_failed";
+      orderNumber?: string;
+      reason?: string;
       shopSlug?: string;
       method?: string;
       upiApp?: string | null;
@@ -76,6 +78,113 @@ export async function POST(req: Request) {
           [JSON.stringify(current)]
         );
         return NextResponse.json({ ok: true, tx });
+      }
+
+      if (body.action === "mark_failed") {
+        const ordNum = (body.orderNumber || "").trim();
+        const existing = current.orders.find((o) => o.number === ordNum && o.shopSlug === shop.slug) as
+          | (typeof current.orders[number] & { errorReason?: string; retryCount?: number })
+          | undefined;
+        if (!existing) {
+          return NextResponse.json({ ok: false, error: "Order not found for this store." }, { status: 404 });
+        }
+        existing.status = "Failed (Retry Needed)";
+        existing.errorReason = (body.reason || "Printer did not receive or complete print job.").slice(0, 180);
+        current.auditLogs.unshift({
+          time: nowTime,
+          actor: "Print Monitor",
+          detail: `Order ${existing.number} on /${shop.slug} marked Failed (${existing.errorReason}).`,
+        });
+        await pool.query(
+          `
+          insert into public.blaze_platform_state (id, data, version, updated_at)
+          values ('global', $1::jsonb, 1, now())
+          on conflict (id) do update
+          set data = excluded.data,
+              version = public.blaze_platform_state.version + 1,
+              updated_at = now()
+          `,
+          [JSON.stringify(current)]
+        );
+        return NextResponse.json({ ok: true, order: existing });
+      }
+
+      if (body.action === "retry") {
+        const ordNum = (body.orderNumber || "").trim();
+        const existing = current.orders.find((o) => o.number === ordNum && o.shopSlug === shop.slug) as
+          | (typeof current.orders[number] & {
+              errorReason?: string;
+              retryCount?: number;
+              paperType?: string;
+              printType?: string;
+              retryBy?: string;
+              lastRetriedAt?: string;
+            })
+          | undefined;
+        if (!existing) {
+          return NextResponse.json({ ok: false, error: "Paid order not found for retry." }, { status: 404 });
+        }
+        if (shop.status !== "active" || shop.daysLeft <= 0 || !shop.access?.storefront) {
+          return NextResponse.json(
+            { ok: false, error: "Shop subscription paused or suspended." },
+            { status: 403 }
+          );
+        }
+        if (!shop.printerOnline) {
+          return NextResponse.json(
+            { ok: false, error: "Printer / Bridge is offline. Bring printer online and click Retry Print again (no extra payment required)." },
+            { status: 409 }
+          );
+        }
+        const routes = shop.printerRoutes || { bw: "", color: "", passport: "" };
+        const detected = shop.detectedPrinters || [];
+        const allowedPrinters = [routes.bw, routes.color, routes.passport, ...detected]
+          .map((p) => (p || "").trim())
+          .filter(Boolean);
+        const reqPrinter = (body.targetPrinter || "").trim();
+        if (reqPrinter && (allowedPrinters.length === 0 || allowedPrinters.includes(reqPrinter))) {
+          existing.targetPrinter = reqPrinter;
+        }
+        if (body.paperType && body.paperType.trim()) {
+          existing.paperType = body.paperType.trim();
+        }
+        if (body.printType && body.printType.trim()) {
+          existing.printType = body.printType.trim();
+        }
+        existing.retryCount = Number(existing.retryCount || 0) + 1;
+        existing.lastRetriedAt = new Date().toISOString();
+        existing.errorReason = body.reason ? body.reason.slice(0, 180) : "";
+        existing.status = "Queued -> Printing";
+
+        const retryTx = {
+          txRef: `TXN-RETRY-${crypto.randomInt(1000, 9999)}`,
+          shopSlug: shop.slug,
+          orderNumber: existing.number,
+          method: `Print Retry #${existing.retryCount} (Paid Already)`,
+          amount: 0,
+          status: "Retry Queued · ₹0 Extra",
+          time: nowTime,
+        };
+        current.transactions.unshift(retryTx);
+        current.transactions = current.transactions.slice(0, 300);
+        current.auditLogs.unshift({
+          time: nowTime,
+          actor: shop.name,
+          detail: `Retried print job ${existing.number} on /${shop.slug} -> ${existing.targetPrinter || "Default"} (Attempt #${existing.retryCount}).`,
+        });
+
+        await pool.query(
+          `
+          insert into public.blaze_platform_state (id, data, version, updated_at)
+          values ('global', $1::jsonb, 1, now())
+          on conflict (id) do update
+          set data = excluded.data,
+              version = public.blaze_platform_state.version + 1,
+              updated_at = now()
+          `,
+          [JSON.stringify(current)]
+        );
+        return NextResponse.json({ ok: true, order: existing, tx: retryTx });
       }
 
       if (shop.status !== "active" || shop.daysLeft <= 0 || !shop.access?.storefront) {

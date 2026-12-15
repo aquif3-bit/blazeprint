@@ -618,48 +618,120 @@
                 </div>
               </div>
 
-              <!-- Submenu B: Passport Photo Studio (Colour + Auto-Crop + Custom Align + 3 / 6 / 9 Count) -->
+              <!-- Submenu B: Passport Photo Studio Pro (Camera/Upload + AI BG Removal + Auto/Pinch Crop + Quality Tone + Exact 35x45mm) -->
               <div id="subpanel-passport" class="hidden space-y-3">
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 items-start">
-                  <!-- Interactive Passport Crop & Align Box -->
-                  <div class="rounded-2xl border border-[#E7ECF4] bg-[#F5F8FF] p-3 space-y-2 text-xs">
-                    <div class="flex items-center justify-between">
-                      <span class="font-bold text-[#19243A]">35 &times; 45 mm Auto-Crop</span>
-                      <span class="px-2 py-0.5 rounded-full bg-[#FFF5CC] text-[#B45309] font-bold text-[10px]">Colour Only</span>
+                  <!-- Interactive Touch Pinch & Drag 35x45mm Frame -->
+                  <div class="rounded-2xl border border-[#E7ECF4] bg-[#F5F8FF] p-3 space-y-2.5 text-xs">
+                    <div class="flex items-center justify-between gap-1">
+                      <span class="font-bold text-[#19243A]">Exact 35 &times; 45 mm Studio</span>
+                      <span class="px-2 py-0.5 rounded-full bg-[#16A36A]/15 text-[#16A36A] font-extrabold text-[10px]">300 DPI · 413&times;531</span>
                     </div>
-                    <div class="relative mx-auto w-28 h-36 rounded-xl border-2 border-[#2457E6] bg-white overflow-hidden shadow-sm">
-                      <canvas id="passport-crop-canvas" width="140" height="180" class="w-full h-full block"></canvas>
+                    <div class="relative mx-auto w-32 h-[165px] rounded-xl border-2 border-[#2457E6] bg-white overflow-hidden shadow-sm select-none">
+                      <canvas id="passport-crop-canvas" width="413" height="531" style="touch-action:none" class="w-full h-full block cursor-grab active:cursor-grabbing"></canvas>
                       <!-- Head & Eye Alignment Guide Overlay -->
                       <svg viewBox="0 0 140 180" class="pointer-events-none absolute inset-0 w-full h-full">
                         <ellipse cx="70" cy="74" rx="34" ry="44" fill="none" stroke="#2457E6" stroke-width="1.5" stroke-dasharray="4 3" opacity="0.75"/>
                         <line x1="18" y1="68" x2="122" y2="68" stroke="#FFC928" stroke-width="1.2" stroke-dasharray="3 3"/>
                       </svg>
                     </div>
-                    <label class="block text-center cursor-pointer rounded-full bg-[#2457E6] text-white py-1.5 px-3 font-bold">
-                      Upload Photo
-                      <input type="file" accept="image/*" class="hidden" onchange="handlePassportUpload(event)" />
-                    </label>
+                    <div class="text-[10px] text-center text-[#718096] font-semibold">Pinch with 2 fingers to zoom &middot; Drag to center</div>
+                    <div class="grid grid-cols-2 gap-1.5">
+                      <button type="button" onclick="openPassportCamera()" class="rounded-full bg-[#FFC928] text-[#19243A] py-1.5 px-2.5 font-extrabold text-[11px] shadow-sm">
+                        Click Photo
+                      </button>
+                      <label class="text-center cursor-pointer rounded-full bg-[#2457E6] text-white py-1.5 px-2.5 font-bold text-[11px]">
+                        Upload Photo
+                        <input id="pp-upload-input" type="file" accept="image/*" class="hidden" onchange="handlePassportUpload(event)" />
+                      </label>
+                    </div>
+                    <input id="pp-mobile-cam-fallback" type="file" accept="image/*" capture="user" class="hidden" onchange="handlePassportUpload(event)" />
+
+                    <!-- Accurate AI Background Removal & Backdrop Color Picker -->
+                    <div class="rounded-xl border border-[#E7ECF4] bg-white p-2.5 space-y-2">
+                      <div class="flex items-center justify-between gap-1">
+                        <span class="font-bold text-[#19243A] text-[11px]">Background Remover</span>
+                        <span id="pp-bg-status" class="text-[10px] font-semibold text-[#718096]">Original</span>
+                      </div>
+                      <button type="button" id="pp-bg-remove-btn" onclick="removePassportBackground()" class="w-full rounded-full bg-[#19243A] text-white py-1.5 px-3 font-bold text-[11px] hover:bg-[#2457E6] transition-colors">
+                        Remove Background &amp; Recolor
+                      </button>
+                      <div class="flex flex-wrap items-center justify-between gap-1.5 pt-0.5">
+                        <span class="text-[10px] font-semibold text-[#718096]">Backdrop:</span>
+                        <div class="flex items-center gap-1.5">
+                          <button type="button" onclick="setPassportBgColor('original')" title="Original Background" class="px-2 py-0.5 rounded-full border border-[#E7ECF4] bg-[#F5F8FF] text-[10px] font-bold">Orig</button>
+                          <button type="button" onclick="setPassportBgColor('#FFFFFF')" title="Pure White" class="h-5 w-5 rounded-full border-2 border-[#CBD5E1] bg-white"></button>
+                          <button type="button" onclick="setPassportBgColor('#E0F2FE')" title="Light Sky Blue" class="h-5 w-5 rounded-full border border-[#93C5FD] bg-[#E0F2FE]"></button>
+                          <button type="button" onclick="setPassportBgColor('#2563EB')" title="Passport Royal Blue" class="h-5 w-5 rounded-full border border-[#1E40AF] bg-[#2563EB]"></button>
+                          <button type="button" onclick="setPassportBgColor('#E2E8F0')" title="Studio Neutral Grey" class="h-5 w-5 rounded-full border border-[#94A3B8] bg-[#E2E8F0]"></button>
+                          <input id="pp-bg-custom" type="color" value="#FFFFFF" onchange="setPassportBgColor(this.value)" title="Pick Custom Backdrop Color" class="h-5 w-6 rounded cursor-pointer border border-[#E7ECF4]" />
+                        </div>
+                      </div>
+                    </div>
                   </div>
 
-                  <!-- Custom Alignment & Photo Count (3 / 6 / 9) -->
+                  <!-- Suggestive Presets, Touch/Manual Alignment, Quality Tone & Count -->
                   <div class="rounded-2xl border border-[#E7ECF4] bg-[#F5F8FF] p-3 space-y-2.5 text-xs">
-                    <div class="flex items-center justify-between">
-                      <span class="font-bold text-[#19243A]">Custom Alignment</span>
-                      <button type="button" onclick="autoAlignPassport()" class="text-[#2457E6] font-bold hover:underline">Auto-Align</button>
+                    <div class="flex items-center justify-between gap-1">
+                      <span class="font-bold text-[#19243A]">Alignment &amp; Quality Studio</span>
+                      <button type="button" onclick="autoAlignPassport()" class="text-[#2457E6] font-bold hover:underline">Auto-Center Fit</button>
                     </div>
+                    <!-- Suggestive vs Manual Presets -->
+                    <div class="space-y-1">
+                      <span class="text-[11px] font-bold text-[#718096] block">Quick Preset (Suggested vs Manual)</span>
+                      <div class="grid grid-cols-2 gap-1.5 text-[11px]">
+                        <button type="button" onclick="applyPassportPreset('studio')" data-pp-preset="studio" class="pp-preset-btn py-1 px-2 rounded-lg font-bold border border-[#2457E6] bg-[#2457E6] text-white">Studio Suggested</button>
+                        <button type="button" onclick="applyPassportPreset('vibrant')" data-pp-preset="vibrant" class="pp-preset-btn py-1 px-2 rounded-lg font-bold border border-[#E7ECF4] bg-white text-[#19243A]">Vibrant ID</button>
+                        <button type="button" onclick="applyPassportPreset('natural')" data-pp-preset="natural" class="pp-preset-btn py-1 px-2 rounded-lg font-bold border border-[#E7ECF4] bg-white text-[#19243A]">Soft Natural</button>
+                        <button type="button" onclick="applyPassportPreset('manual')" data-pp-preset="manual" class="pp-preset-btn py-1 px-2 rounded-lg font-bold border border-[#E7ECF4] bg-white text-[#19243A]">Original / Manual</button>
+                      </div>
+                    </div>
+
                     <label class="block space-y-0.5">
-                      <div class="flex justify-between text-[11px] text-[#718096]"><span>Zoom</span><span id="pp-zoom-lbl">1.15x</span></div>
-                      <input id="pp-zoom" type="range" min="1" max="2.4" step="0.05" value="1.15" oninput="updatePassportCrop()" class="w-full accent-[#2457E6]" />
+                      <div class="flex justify-between text-[11px] text-[#718096]"><span>Zoom (Pinch / Slider)</span><span id="pp-zoom-lbl">1.15x</span></div>
+                      <input id="pp-zoom" type="range" min="0.7" max="2.6" step="0.05" value="1.15" oninput="updatePassportCrop()" class="w-full accent-[#2457E6]" />
                     </label>
-                    <label class="block space-y-0.5">
-                      <div class="flex justify-between text-[11px] text-[#718096]"><span>Horizontal (X)</span><span id="pp-x-lbl">0</span></div>
-                      <input id="pp-x" type="range" min="-60" max="60" step="2" value="0" oninput="updatePassportCrop()" class="w-full accent-[#2457E6]" />
-                    </label>
-                    <label class="block space-y-0.5">
-                      <div class="flex justify-between text-[11px] text-[#718096]"><span>Vertical (Y)</span><span id="pp-y-lbl">-6</span></div>
-                      <input id="pp-y" type="range" min="-60" max="60" step="2" value="-6" oninput="updatePassportCrop()" class="w-full accent-[#2457E6]" />
-                    </label>
-                    <div class="space-y-1 pt-1">
+                    <div class="grid grid-cols-2 gap-2">
+                      <label class="block space-y-0.5">
+                        <div class="flex justify-between text-[10px] text-[#718096]"><span>Horizontal (X)</span><span id="pp-x-lbl">0</span></div>
+                        <input id="pp-x" type="range" min="-80" max="80" step="2" value="0" oninput="updatePassportCrop()" class="w-full accent-[#2457E6]" />
+                      </label>
+                      <label class="block space-y-0.5">
+                        <div class="flex justify-between text-[10px] text-[#718096]"><span>Vertical (Y)</span><span id="pp-y-lbl">-6</span></div>
+                        <input id="pp-y" type="range" min="-80" max="80" step="2" value="-6" oninput="updatePassportCrop()" class="w-full accent-[#2457E6]" />
+                      </label>
+                    </div>
+
+                    <!-- Color Tone, Brightness, Contrast, Warmth & HD Crispness (Preserves Facial Resemblance) -->
+                    <div class="rounded-xl border border-[#E7ECF4] bg-white p-2.5 space-y-1.5">
+                      <div class="flex items-center justify-between">
+                        <span class="font-bold text-[#19243A] text-[11px]">Photo Quality &amp; Tone Controls</span>
+                        <label class="inline-flex items-center gap-1 text-[10px] font-bold text-[#2457E6] cursor-pointer">
+                          <input id="pp-sharpness" type="checkbox" checked onchange="updatePassportCrop()" class="accent-[#2457E6]" />
+                          HD Crispness
+                        </label>
+                      </div>
+                      <div class="grid grid-cols-2 gap-x-2 gap-y-1">
+                        <label class="block">
+                          <div class="flex justify-between text-[10px] text-[#718096]"><span>Brightness</span><span id="pp-bright-lbl">104%</span></div>
+                          <input id="pp-brightness" type="range" min="75" max="135" step="1" value="104" oninput="setPassportManualMode();updatePassportCrop()" class="w-full accent-[#2457E6]" />
+                        </label>
+                        <label class="block">
+                          <div class="flex justify-between text-[10px] text-[#718096]"><span>Contrast</span><span id="pp-contrast-lbl">106%</span></div>
+                          <input id="pp-contrast" type="range" min="75" max="140" step="1" value="106" oninput="setPassportManualMode();updatePassportCrop()" class="w-full accent-[#2457E6]" />
+                        </label>
+                        <label class="block">
+                          <div class="flex justify-between text-[10px] text-[#718096]"><span>Color Tone</span><span id="pp-sat-lbl">105%</span></div>
+                          <input id="pp-saturate" type="range" min="70" max="140" step="1" value="105" oninput="setPassportManualMode();updatePassportCrop()" class="w-full accent-[#2457E6]" />
+                        </label>
+                        <label class="block">
+                          <div class="flex justify-between text-[10px] text-[#718096]"><span>Warmth</span><span id="pp-warm-lbl">2</span></div>
+                          <input id="pp-warmth" type="range" min="0" max="20" step="1" value="2" oninput="setPassportManualMode();updatePassportCrop()" class="w-full accent-[#2457E6]" />
+                        </label>
+                      </div>
+                    </div>
+
+                    <div class="space-y-1 pt-0.5">
                       <span class="font-bold text-[#19243A] block">Photo Paper (Printer Selection)</span>
                       <select id="pp-paper-type" onchange="setPassportPaper(this.value)" class="w-full rounded-xl border border-[#E7ECF4] bg-white px-2.5 py-1.5 text-xs font-semibold text-[#19243A]">
                         <option value="Premium Glossy">Premium Glossy (Recommended)</option>
@@ -669,8 +741,8 @@
                       </select>
                       <input id="pp-custom-paper" type="text" placeholder="Enter custom paper (e.g. Satin 260gsm)" oninput="setPassportCustomPaper(this.value)" class="hidden w-full rounded-xl border border-[#E7ECF4] bg-white px-2.5 py-1.5 text-xs font-semibold text-[#19243A]" />
                     </div>
-                    <div class="space-y-1 pt-1">
-                      <span class="font-bold text-[#19243A] block">Print Count (Sheet Layout)</span>
+                    <div class="space-y-1 pt-0.5">
+                      <span class="font-bold text-[#19243A] block">Exact 35&times;45mm Count (4&times;6 Sheet)</span>
                       <div class="grid grid-cols-3 gap-1.5" id="pp-count-pills">
                         <button type="button" onclick="setPassportCount(3)" class="pp-cnt-btn py-1.5 rounded-xl font-bold border">3 Photos</button>
                         <button type="button" onclick="setPassportCount(6)" class="pp-cnt-btn py-1.5 rounded-xl font-bold border">6 Photos</button>
@@ -678,7 +750,7 @@
                       </div>
                     </div>
                     <button type="button" onclick="addPassportOrderItem()" class="bp-btn-amber w-full py-2 text-xs">
-                      Add Passport Sheet to Print
+                      Add Exact 35&times;45mm Passport Sheet to Print
                     </button>
                   </div>
                 </div>
@@ -712,8 +784,8 @@
               <span class="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-[#F5F8FF] text-[#183B9A] shrink-0" id="editing-doc-pages">0 pages</span>
             </div>
 
-            <!-- Colour & Sides -->
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-sm">
+            <!-- Colour, Sides & Preview Fit Scale -->
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-sm">
               <div class="space-y-1">
                 <span class="font-semibold text-[#718096] text-xs block">Colour Mode</span>
                 <div class="grid grid-cols-2 gap-2" id="pref-color-group"></div>
@@ -721,6 +793,10 @@
               <div class="space-y-1">
                 <span class="font-semibold text-[#718096] text-xs block">Print Sides</span>
                 <div class="grid grid-cols-2 gap-2" id="pref-sides-group"></div>
+              </div>
+              <div class="space-y-1">
+                <span class="font-semibold text-[#718096] text-xs block">Sheet Scale</span>
+                <div class="grid grid-cols-2 gap-2" id="pref-fit-group"></div>
               </div>
             </div>
 
@@ -824,8 +900,10 @@
                       <span id="sheet-badge" class="px-1.5 py-0.5 rounded bg-[#FFF5CC] text-[#B45309] font-bold">READY</span>
                     </div>
                     <div id="real-pdf-box" class="hidden space-y-1.5">
-                      <canvas id="pdf-canvas" class="w-full rounded border border-[#E7ECF4]"></canvas>
-                      <img id="img-preview" class="hidden w-full max-h-48 object-contain rounded border border-[#E7ECF4]" alt="Preview" />
+                      <div id="preview-sheet-frame" style="aspect-ratio:210/297" class="w-full rounded border border-[#CBD5E1] bg-white flex items-center justify-center overflow-hidden p-0.5">
+                        <canvas id="pdf-canvas" class="max-w-full max-h-full object-contain"></canvas>
+                        <img id="img-preview" class="hidden block" alt="Preview" />
+                      </div>
                       <div id="pdf-pager" class="flex items-center justify-between text-[11px] text-[#718096]">
                         <button type="button" onclick="stepPdfPage(-1)" class="px-2 py-0.5 rounded bg-[#F5F8FF] font-semibold">&lsaquo;</button>
                         <span id="pdf-page-num">1 / 1</span>
@@ -899,6 +977,17 @@
             </div>
             <div id="track-timeline" class="text-xs text-[#718096]">
               Submit an order to watch live status: Paid &rarr; Queued &rarr; Blaze Print Bridge &rarr; Printed.
+            </div>
+            <div id="print-retry-box" class="hidden rounded-xl border-2 border-[#E5484D]/35 bg-[#FFF5F5] p-3 space-y-2 text-xs fade-in">
+              <div class="font-extrabold text-[#991B1B]" id="print-retry-msg">Print failed or did not reach printer. Your payment has been received!</div>
+              <div class="flex flex-wrap gap-2">
+                <button type="button" onclick="retryCustomerPrintJob()" class="rounded-full bg-[#2457E6] text-white px-4 py-1.5 text-[11px] font-extrabold shadow-sm">
+                  Retry Print (No Extra Payment) &rarr;
+                </button>
+                <button type="button" onclick="reportPrintFailedFromCustomer()" id="btn-report-print-fail" class="hidden rounded-full border border-[#E5484D]/35 bg-white text-[#E5484D] px-3 py-1.5 text-[11px] font-bold">
+                  Not Printed? Flag Fail &amp; Retry
+                </button>
+              </div>
             </div>
           </div>
         </aside>
@@ -985,6 +1074,51 @@
     <div id="screen-shop" class="hidden fade-in">
       <div class="space-y-4">
         <div class="space-y-4">
+          <!-- Top Print Failure / Retry Configuration Banner (Shows when any order failed or has a retry attempt) -->
+          <section id="shop-retry-alert-banner" class="hidden bp-card p-4 border-2 border-[#E5484D] bg-[#FFF5F5] space-y-3 text-xs fade-in">
+            <div class="flex flex-wrap items-start justify-between gap-2">
+              <div class="space-y-0.5">
+                <div class="flex flex-wrap items-center gap-2">
+                  <span class="px-2.5 py-0.5 rounded-full bg-[#E5484D] text-white text-[10px] font-extrabold uppercase tracking-wider">Print Fail / Retry Action Needed</span>
+                  <strong id="retry-banner-order-id" class="text-sm text-[#19243A]">BLZ-2026-000101</strong>
+                  <span id="retry-banner-count" class="px-2 py-0.5 rounded-full bg-[#FFF5CC] text-[#B45309] font-bold text-[10px]">Retry #1</span>
+                </div>
+                <div id="retry-banner-info" class="text-[#991B1B] font-semibold">Payment received &mdash; print failed or retry requested. Adjust printer/paper below and click Retry Print.</div>
+              </div>
+              <button type="button" onclick="dismissRetryBannerOrder()" class="px-3 py-1 rounded-full bg-white border border-[#E7ECF4] text-[#718096] font-bold text-[11px]">Resolve / Dismiss</button>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-1">
+              <label class="space-y-1">
+                <span class="text-[#718096] font-bold">Select Printer</span>
+                <select id="retry-banner-printer" class="w-full rounded-xl border border-[#E7ECF4] bg-white px-2.5 py-2 font-bold text-[#19243A]"></select>
+              </label>
+              <label class="space-y-1">
+                <span class="text-[#718096] font-bold">Paper Type / Tray</span>
+                <select id="retry-banner-paper" class="w-full rounded-xl border border-[#E7ECF4] bg-white px-2.5 py-2 font-bold text-[#19243A]">
+                  <option value="A4 Standard 75gsm">A4 Standard 75gsm</option>
+                  <option value="A4 Heavy 100gsm">A4 Heavy 100gsm</option>
+                  <option value="Premium Glossy (4x6 Photo)">Premium Glossy (4x6 Photo)</option>
+                  <option value="Matte Photo Sheet">Matte Photo Sheet</option>
+                  <option value="A3 Plain Sheet">A3 Plain Sheet</option>
+                </select>
+              </label>
+              <label class="space-y-1">
+                <span class="text-[#718096] font-bold">Print Mode / Ink Override</span>
+                <select id="retry-banner-type" class="w-full rounded-xl border border-[#E7ECF4] bg-white px-2.5 py-2 font-bold text-[#19243A]">
+                  <option value="A4 B&W">A4 B&amp;W</option>
+                  <option value="A4 Colour">A4 Colour</option>
+                  <option value="Passport Photo">Passport Photo</option>
+                </select>
+              </label>
+            </div>
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <span id="retry-banner-status-msg" class="text-[11px] font-bold text-[#16A36A]"></span>
+              <button type="button" onclick="applyBannerRetryPrint()" class="bp-btn-primary px-5 text-xs font-extrabold">
+                Apply Changes &amp; Retry Print (Paid) &rarr;
+              </button>
+            </div>
+          </section>
+
           <!-- Shop Admin Top Subscription Status & UPI Renewal Banner -->
           <section id="shop-sub-banner" data-shop-tabs="overview,upi" class="bp-card p-4 space-y-3 border-2">
             <div class="flex flex-wrap items-center justify-between gap-3">
@@ -1839,7 +1973,8 @@
           <div class="text-xs font-extrabold uppercase tracking-wider text-[#2457E6]">Live Document Preview</div>
           <div id="modal-prev-subtitle" class="text-xs sm:text-sm font-bold text-[#19243A] truncate">Preview</div>
         </div>
-        <div class="flex items-center gap-1.5 text-xs shrink-0">
+        <div class="flex flex-wrap items-center gap-1.5 text-xs shrink-0">
+          <button type="button" id="modal-fit-btn" onclick="toggleActiveDocFitMode()" class="px-2.5 py-1.5 rounded-full border border-[#2457E6]/35 bg-white text-[#2457E6] font-extrabold">Actual Size</button>
           <button type="button" onclick="adjustZoom(-0.15)" class="px-2.5 py-1.5 rounded-lg border border-[#E7ECF4] bg-white font-bold">-</button>
           <span id="modal-zoom-label" class="px-1 font-semibold text-[#718096]">100%</span>
           <button type="button" onclick="adjustZoom(0.15)" class="px-2.5 py-1.5 rounded-lg border border-[#E7ECF4] bg-white font-bold">+</button>
@@ -1859,8 +1994,10 @@
             <span id="modal-sheet-badge" class="px-2 py-0.5 rounded bg-[#FFF5CC] text-[#B45309] font-bold text-[11px]">B&amp;W</span>
           </div>
           <div id="modal-real-pdf-box" class="hidden space-y-2">
-            <canvas id="modal-pdf-canvas" class="w-full rounded border border-[#E7ECF4]"></canvas>
-            <img id="modal-img-preview" class="hidden w-full max-h-[55vh] object-contain rounded border border-[#E7ECF4]" alt="Document Preview" />
+            <div id="modal-sheet-frame" style="aspect-ratio:210/297" class="w-full rounded border border-[#CBD5E1] bg-white flex items-center justify-center overflow-hidden p-1 shadow-inner">
+              <canvas id="modal-pdf-canvas" class="max-w-full max-h-full object-contain"></canvas>
+              <img id="modal-img-preview" class="hidden block" alt="Document Preview" />
+            </div>
           </div>
           <div id="modal-fallback-preview-box" class="space-y-2"></div>
         </div>
@@ -1915,6 +2052,28 @@
       <div class="flex gap-2 pt-1">
         <button type="button" onclick="printInvoiceModal()" class="bp-btn-primary flex-1 text-xs font-bold">Print / Save PDF Invoice</button>
         <button type="button" onclick="closeInvoiceModal()" class="px-4 py-2 rounded-full border border-[#E7ECF4] bg-[#F5F8FF] text-xs font-bold">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- PASSPORT CAMERA CAPTURE MODAL -->
+  <div id="pp-camera-modal" onclick="if(event.target===this) closePassportCamera()" class="hidden fixed inset-0 z-[85] bg-[#19243A]/70 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bp-card w-full max-w-sm bg-white p-4 space-y-3 fade-in">
+      <div class="flex items-center justify-between">
+        <div class="text-sm font-extrabold text-[#19243A]">Click Passport Photo (35&times;45 mm)</div>
+        <button type="button" onclick="closePassportCamera()" class="text-[#718096] font-bold px-2 py-1">X</button>
+      </div>
+      <div class="relative mx-auto w-56 h-72 rounded-2xl border-2 border-[#2457E6] bg-black overflow-hidden">
+        <video id="pp-camera-video" autoplay playsinline muted class="w-full h-full object-cover"></video>
+        <svg viewBox="0 0 140 180" class="pointer-events-none absolute inset-0 w-full h-full">
+          <ellipse cx="70" cy="74" rx="34" ry="44" fill="none" stroke="#FFC928" stroke-width="1.8" stroke-dasharray="4 3" opacity="0.9"/>
+          <line x1="18" y1="68" x2="122" y2="68" stroke="#FFFFFF" stroke-width="1" stroke-dasharray="3 3" opacity="0.7"/>
+        </svg>
+      </div>
+      <div id="pp-camera-err" class="hidden text-xs font-semibold text-[#E5484D] text-center"></div>
+      <div class="flex gap-2">
+        <button type="button" onclick="capturePassportCameraPhoto()" class="bp-btn-amber flex-1 text-xs font-extrabold">Capture Photo &rarr;</button>
+        <button type="button" onclick="closePassportCamera()" class="px-4 py-2 rounded-full border border-[#E7ECF4] bg-[#F5F8FF] text-xs font-bold">Cancel</button>
       </div>
     </div>
   </div>
@@ -1998,7 +2157,12 @@
       pendingShops: [],
       uploadTab: "doc",
       otherSubmenu: "aadhaar",
-      passport: { img: null, zoom: 1.15, offsetX: 0, offsetY: -6, count: 6, paperType: "Premium Glossy", customPaper: "", croppedDataUrl: null },
+      passport: {
+        img: null, origImg: null, cutoutCanvas: null, bgColor: "original",
+        zoom: 1.15, offsetX: 0, offsetY: -6, count: 6, paperType: "Premium Glossy", customPaper: "", croppedDataUrl: null,
+        preset: "studio", brightness: 104, contrast: 106, saturate: 105, warmth: 2, sharpness: true
+      },
+      lastPaidOrder: null,
       docs: [],
       activeDocId: null,
       appliedCoupon: null,
@@ -2435,21 +2599,255 @@
       }
     }
 
+    let ppCameraStream = null;
+
     function handlePassportUpload(e) {
       const f = e.target.files?.[0];
       if (!f) return;
       const img = new Image();
       img.onload = () => {
+        state.passport.origImg = img;
         state.passport.img = img;
+        state.passport.cutoutCanvas = null;
+        state.passport.bgColor = "original";
+        const bgLbl = document.getElementById("pp-bg-status");
+        if (bgLbl) bgLbl.textContent = "Original";
         autoAlignPassport();
+        applyPassportPreset("studio");
       };
       img.src = URL.createObjectURL(f);
     }
 
+    async function openPassportCamera() {
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        document.getElementById("pp-mobile-cam-fallback")?.click();
+        return;
+      }
+      const modal = document.getElementById("pp-camera-modal");
+      const video = document.getElementById("pp-camera-video");
+      const errEl = document.getElementById("pp-camera-err");
+      if (errEl) errEl.classList.add("hidden");
+      try {
+        ppCameraStream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: "user", width: { ideal: 1280 }, height: { ideal: 1600 } },
+          audio: false
+        });
+        if (video) video.srcObject = ppCameraStream;
+        if (modal) modal.classList.remove("hidden");
+      } catch {
+        // Fallback to native phone camera picker if desktop permission denied/no webcam
+        document.getElementById("pp-mobile-cam-fallback")?.click();
+      }
+    }
+
+    function closePassportCamera() {
+      if (ppCameraStream) {
+        try { ppCameraStream.getTracks().forEach(t => t.stop()); } catch {}
+        ppCameraStream = null;
+      }
+      const video = document.getElementById("pp-camera-video");
+      if (video) video.srcObject = null;
+      document.getElementById("pp-camera-modal")?.classList.add("hidden");
+    }
+
+    function capturePassportCameraPhoto() {
+      const video = document.getElementById("pp-camera-video");
+      if (!video || !video.videoWidth) return;
+      const cap = document.createElement("canvas");
+      cap.width = video.videoWidth;
+      cap.height = video.videoHeight;
+      cap.getContext("2d").drawImage(video, 0, 0, cap.width, cap.height);
+      const dataUrl = cap.toDataURL("image/jpeg", 0.95);
+      closePassportCamera();
+      const img = new Image();
+      img.onload = () => {
+        state.passport.origImg = img;
+        state.passport.img = img;
+        state.passport.cutoutCanvas = null;
+        state.passport.bgColor = "original";
+        const bgLbl = document.getElementById("pp-bg-status");
+        if (bgLbl) bgLbl.textContent = "Camera Shot Ready";
+        autoAlignPassport();
+        applyPassportPreset("studio");
+      };
+      img.src = dataUrl;
+    }
+
     function autoAlignPassport() {
-      document.getElementById("pp-zoom").value = "1.15";
-      document.getElementById("pp-x").value = "0";
-      document.getElementById("pp-y").value = "-6";
+      const zoomEl = document.getElementById("pp-zoom");
+      const xEl = document.getElementById("pp-x");
+      const yEl = document.getElementById("pp-y");
+      if (zoomEl) zoomEl.value = "1.15";
+      if (xEl) xEl.value = "0";
+      if (yEl) yEl.value = "-6";
+      updatePassportCrop();
+    }
+
+    function setPassportManualMode() {
+      state.passport.preset = "manual";
+      document.querySelectorAll(".pp-preset-btn").forEach(b => {
+        const on = b.getAttribute("data-pp-preset") === "manual";
+        b.className = "pp-preset-btn py-1 px-2 rounded-lg font-bold border " + (on ? "border-[#2457E6] bg-[#2457E6] text-white" : "border-[#E7ECF4] bg-white text-[#19243A]");
+      });
+    }
+
+    function applyPassportPreset(preset) {
+      state.passport.preset = preset;
+      const map = {
+        studio: { brightness: 105, contrast: 108, saturate: 106, warmth: 3, sharpness: true },
+        vibrant: { brightness: 108, contrast: 114, saturate: 116, warmth: 5, sharpness: true },
+        natural: { brightness: 102, contrast: 103, saturate: 102, warmth: 1, sharpness: false },
+        manual: { brightness: 100, contrast: 100, saturate: 100, warmth: 0, sharpness: false }
+      };
+      const cfg = map[preset] || map.studio;
+      if (preset !== "manual" || document.getElementById("pp-brightness")) {
+        const b = document.getElementById("pp-brightness");
+        const c = document.getElementById("pp-contrast");
+        const s = document.getElementById("pp-saturate");
+        const w = document.getElementById("pp-warmth");
+        const sh = document.getElementById("pp-sharpness");
+        if (preset !== "manual" || !state.passport.img) {
+          if (b) b.value = String(cfg.brightness);
+          if (c) c.value = String(cfg.contrast);
+          if (s) s.value = String(cfg.saturate);
+          if (w) w.value = String(cfg.warmth);
+          if (sh) sh.checked = cfg.sharpness;
+        }
+      }
+      document.querySelectorAll(".pp-preset-btn").forEach(b => {
+        const on = b.getAttribute("data-pp-preset") === preset;
+        b.className = "pp-preset-btn py-1 px-2 rounded-lg font-bold border " + (on ? "border-[#2457E6] bg-[#2457E6] text-white" : "border-[#E7ECF4] bg-white text-[#19243A]");
+      });
+      updatePassportCrop();
+    }
+
+    let mpSegmenterPromise = null;
+    function loadMediaPipeSelfieSegmenter() {
+      if (mpSegmenterPromise) return mpSegmenterPromise;
+      mpSegmenterPromise = new Promise((resolve) => {
+        const finish = () => {
+          if (!window.SelfieSegmentation) return resolve(null);
+          try {
+            const seg = new window.SelfieSegmentation({
+              locateFile: (file) => `https://cdn.jsdelivr.net/npm/@mediapipe/selfie_segmentation/${file}`
+            });
+            seg.setOptions({ modelSelection: 1 });
+            resolve(seg);
+          } catch {
+            resolve(null);
+          }
+        };
+        if (window.SelfieSegmentation) return finish();
+        const s = document.createElement("script");
+        s.src = "https://cdn.jsdelivr.net/npm/@mediapipe/selfie_segmentation/selfie_segmentation.js";
+        s.async = true;
+        s.onload = finish;
+        s.onerror = () => resolve(null);
+        document.head.appendChild(s);
+      });
+      return mpSegmenterPromise;
+    }
+
+    function fallbackEdgeFloodCutout(srcCanvas) {
+      const w = srcCanvas.width, h = srcCanvas.height;
+      const ctx = srcCanvas.getContext("2d", { willReadFrequently: true });
+      const imgData = ctx.getImageData(0, 0, w, h);
+      const d = imgData.data;
+      // Sample 4 corner colors to estimate uniform backdrop
+      const corners = [
+        [0, 0], [w - 1, 0], [2, 2], [w - 3, 2]
+      ].map(([x, y]) => {
+        const idx = (y * w + x) * 4;
+        return [d[idx], d[idx + 1], d[idx + 2]];
+      });
+      const avg = corners.reduce((acc, c) => [acc[0] + c[0], acc[1] + c[1], acc[2] + c[2]], [0, 0, 0]).map(v => v / corners.length);
+      const visited = new Uint8Array(w * h);
+      const maskBg = new Uint8Array(w * h);
+      const stack = [];
+      for (let x = 0; x < w; x++) { stack.push(x, (h - 1) * w + x); }
+      for (let y = 0; y < h; y++) { stack.push(y * w, y * w + (w - 1)); }
+      const thresh = 44;
+      while (stack.length > 0) {
+        const pos = stack.pop();
+        if (visited[pos]) continue;
+        visited[pos] = 1;
+        const i = pos * 4;
+        const dist = Math.hypot(d[i] - avg[0], d[i + 1] - avg[1], d[i + 2] - avg[2]);
+        if (dist <= thresh) {
+          maskBg[pos] = 1;
+          const x = pos % w, y = (pos / w) | 0;
+          if (x > 0 && !visited[pos - 1]) stack.push(pos - 1);
+          if (x < w - 1 && !visited[pos + 1]) stack.push(pos + 1);
+          if (y > 0 && !visited[pos - w]) stack.push(pos - w);
+          if (y < h - 1 && !visited[pos + w]) stack.push(pos + w);
+        }
+      }
+      for (let p = 0; p < w * h; p++) {
+        if (maskBg[p]) d[p * 4 + 3] = 0;
+      }
+      ctx.putImageData(imgData, 0, 0);
+      return srcCanvas;
+    }
+
+    async function removePassportBackground() {
+      const srcImg = state.passport.origImg || state.passport.img;
+      const bgLbl = document.getElementById("pp-bg-status");
+      const btn = document.getElementById("pp-bg-remove-btn");
+      if (!srcImg) {
+        if (bgLbl) bgLbl.textContent = "Upload or capture photo first";
+        return;
+      }
+      if (btn) btn.disabled = true;
+      if (bgLbl) bgLbl.textContent = "Isolating subject accurately...";
+
+      const natW = srcImg.naturalWidth || srcImg.width;
+      const natH = srcImg.naturalHeight || srcImg.height;
+      const off = document.createElement("canvas");
+      off.width = natW;
+      off.height = natH;
+      const octx = off.getContext("2d");
+      octx.drawImage(srcImg, 0, 0, natW, natH);
+
+      let cutoutReady = false;
+      try {
+        const seg = await loadMediaPipeSelfieSegmenter();
+        if (seg) {
+          await new Promise((res) => {
+            seg.onResults((results) => {
+              if (results && results.segmentationMask) {
+                octx.clearRect(0, 0, natW, natH);
+                octx.save();
+                octx.drawImage(results.segmentationMask, 0, 0, natW, natH);
+                octx.globalCompositeOperation = "source-in";
+                octx.drawImage(srcImg, 0, 0, natW, natH);
+                octx.restore();
+                cutoutReady = true;
+              }
+              res();
+            });
+            seg.send({ image: srcImg }).catch(() => res());
+          });
+        }
+      } catch {}
+
+      if (!cutoutReady) {
+        fallbackEdgeFloodCutout(off);
+      }
+      state.passport.cutoutCanvas = off;
+      if (state.passport.bgColor === "original") state.passport.bgColor = "#FFFFFF";
+      if (bgLbl) bgLbl.textContent = "BG Removed · Pick Backdrop";
+      if (btn) btn.disabled = false;
+      updatePassportCrop();
+    }
+
+    function setPassportBgColor(colorVal) {
+      state.passport.bgColor = colorVal || "original";
+      const bgLbl = document.getElementById("pp-bg-status");
+      if (colorVal !== "original" && !state.passport.cutoutCanvas && state.passport.origImg) {
+        removePassportBackground();
+        return;
+      }
+      if (bgLbl) bgLbl.textContent = colorVal === "original" ? "Original" : `Backdrop ${colorVal}`;
       updatePassportCrop();
     }
 
@@ -2500,32 +2898,73 @@
       }
     }
 
+    function applyMildUnsharpCanvas(canvas) {
+      const w = canvas.width, h = canvas.height;
+      const ctx = canvas.getContext("2d", { willReadFrequently: true });
+      const src = ctx.getImageData(0, 0, w, h);
+      const out = ctx.createImageData(w, h);
+      const sd = src.data, od = out.data;
+      const amt = 0.28; // crisp studio clarity while preserving facial resemblance cleanly
+      for (let y = 1; y < h - 1; y++) {
+        for (let x = 1; x < w - 1; x++) {
+          const i = (y * w + x) * 4;
+          for (let c = 0; c < 3; c++) {
+            const center = sd[i + c];
+            const blur = (sd[i - 4 + c] + sd[i + 4 + c] + sd[i - w * 4 + c] + sd[i + w * 4 + c]) * 0.25;
+            od[i + c] = Math.min(255, Math.max(0, center + (center - blur) * amt));
+          }
+          od[i + 3] = sd[i + 3];
+        }
+      }
+      ctx.putImageData(out, 0, 0);
+    }
+
     function drawPassportCropCanvas() {
       const canvas = document.getElementById("passport-crop-canvas");
       if (!canvas) return;
       const ctx = canvas.getContext("2d");
+      // High-res exact 35x45mm @ 300 DPI canvas (413 x 531 px)
       const w = canvas.width, h = canvas.height;
-      ctx.fillStyle = "#F5F8FF";
+      const scaleFactor = w / 140; // keeps slider -80..+80 proportional
+      const bgColor = state.passport.bgColor && state.passport.bgColor !== "original" ? state.passport.bgColor : "#F8FAFC";
+      ctx.fillStyle = bgColor;
       ctx.fillRect(0, 0, w, h);
 
       const zoom = Number(document.getElementById("pp-zoom")?.value || 1.15);
-      const ox = Number(document.getElementById("pp-x")?.value || 0);
-      const oy = Number(document.getElementById("pp-y")?.value || -6);
+      const ox = Number(document.getElementById("pp-x")?.value || 0) * scaleFactor;
+      const oy = Number(document.getElementById("pp-y")?.value || -6) * scaleFactor;
+      const bright = Number(document.getElementById("pp-brightness")?.value || 104);
+      const contrast = Number(document.getElementById("pp-contrast")?.value || 106);
+      const sat = Number(document.getElementById("pp-saturate")?.value || 105);
+      const warmth = Number(document.getElementById("pp-warmth")?.value || 2);
+      const useSharp = Boolean(document.getElementById("pp-sharpness")?.checked);
 
-      if (state.passport.img) {
-        const img = state.passport.img;
-        const baseScale = Math.max(w / img.width, h / img.height) * zoom;
-        const dw = img.width * baseScale;
-        const dh = img.height * baseScale;
-        ctx.drawImage(img, (w - dw) / 2 + ox, (h - dh) / 2 + oy, dw, dh);
+      const srcDrawable = (state.passport.bgColor !== "original" && state.passport.cutoutCanvas)
+        ? state.passport.cutoutCanvas
+        : (state.passport.origImg || state.passport.img);
+
+      if (srcDrawable) {
+        const sw = srcDrawable.naturalWidth || srcDrawable.width;
+        const sh = srcDrawable.naturalHeight || srcDrawable.height;
+        const baseScale = Math.max(w / sw, h / sh) * zoom;
+        const dw = sw * baseScale;
+        const dh = sh * baseScale;
+        ctx.save();
+        try {
+          ctx.filter = `brightness(${bright}%) contrast(${contrast}%) saturate(${sat}%) sepia(${warmth}%)`;
+        } catch {}
+        ctx.drawImage(srcDrawable, (w - dw) / 2 + ox, (h - dh) / 2 + oy, dw, dh);
+        ctx.restore();
+        if (useSharp) {
+          try { applyMildUnsharpCanvas(canvas); } catch {}
+        }
       } else {
         // Professional clean monochrome studio profile avatar placeholder
         ctx.fillStyle = "#F8FAFC";
         ctx.fillRect(0, 0, w, h);
         ctx.save();
         ctx.translate(w / 2 + ox, h / 2 + oy);
-        ctx.scale(zoom, zoom);
-        // Subtle head & shoulders vector avatar silhouette in neutral slate grey
+        ctx.scale(zoom * scaleFactor, zoom * scaleFactor);
         ctx.fillStyle = "#CBD5E1";
         ctx.beginPath();
         ctx.arc(0, -18, 22, 0, Math.PI * 2);
@@ -2534,10 +2973,9 @@
         ctx.ellipse(0, 58, 42, 34, 0, Math.PI, 0);
         ctx.fill();
         ctx.restore();
-        // Corner framing ticks for a studio-grade blank profile look
         ctx.strokeStyle = "#94A3B8";
-        ctx.lineWidth = 1.5;
-        const m = 10, t = 10;
+        ctx.lineWidth = 4;
+        const m = 28, t = 28;
         ctx.beginPath();
         ctx.moveTo(m, m + t); ctx.lineTo(m, m); ctx.lineTo(m + t, m);
         ctx.moveTo(w - m - t, m); ctx.lineTo(w - m, m); ctx.lineTo(w - m, m + t);
@@ -2545,16 +2983,25 @@
         ctx.moveTo(w - m - t, h - m); ctx.lineTo(w - m, h - m); ctx.lineTo(w - m, h - m - t);
         ctx.stroke();
       }
-      state.passport.croppedDataUrl = canvas.toDataURL("image/jpeg", 0.92);
+      state.passport.croppedDataUrl = canvas.toDataURL("image/jpeg", 0.96);
     }
 
     function updatePassportCrop() {
-      const zoom = document.getElementById("pp-zoom").value;
-      const ox = document.getElementById("pp-x").value;
-      const oy = document.getElementById("pp-y").value;
-      document.getElementById("pp-zoom-lbl").textContent = zoom + "x";
-      document.getElementById("pp-x-lbl").textContent = ox;
-      document.getElementById("pp-y-lbl").textContent = oy;
+      const zoom = document.getElementById("pp-zoom")?.value || "1.15";
+      const ox = document.getElementById("pp-x")?.value || "0";
+      const oy = document.getElementById("pp-y")?.value || "-6";
+      const br = document.getElementById("pp-brightness")?.value || "104";
+      const ct = document.getElementById("pp-contrast")?.value || "106";
+      const st = document.getElementById("pp-saturate")?.value || "105";
+      const wm = document.getElementById("pp-warmth")?.value || "2";
+      const setTxt = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
+      setTxt("pp-zoom-lbl", Number(zoom).toFixed(2) + "x");
+      setTxt("pp-x-lbl", ox);
+      setTxt("pp-y-lbl", oy);
+      setTxt("pp-bright-lbl", br + "%");
+      setTxt("pp-contrast-lbl", ct + "%");
+      setTxt("pp-sat-lbl", st + "%");
+      setTxt("pp-warm-lbl", wm);
       drawPassportCropCanvas();
       const existing = state.docs.find(d => d.isPassportPhoto);
       if (existing) {
@@ -2562,6 +3009,81 @@
         renderPreviewCanvas();
       }
     }
+
+    // Touch pinch-to-zoom & 1-finger/mouse drag directly on the passport preview canvas
+    (function initPassportTouchGestures() {
+      const getEl = () => document.getElementById("passport-crop-canvas");
+      let dragStart = null;
+      let pinchDistStart = 0;
+      let pinchZoomStart = 1.15;
+      const clamp = (v, min, max) => Math.max(min, Math.min(max, v));
+
+      document.addEventListener("touchstart", (e) => {
+        const c = getEl();
+        if (!c || e.target !== c) return;
+        if (e.touches.length === 1) {
+          dragStart = {
+            x: e.touches[0].clientX,
+            y: e.touches[0].clientY,
+            ox: Number(document.getElementById("pp-x")?.value || 0),
+            oy: Number(document.getElementById("pp-y")?.value || -6)
+          };
+        } else if (e.touches.length === 2) {
+          dragStart = null;
+          pinchDistStart = Math.hypot(
+            e.touches[0].clientX - e.touches[1].clientX,
+            e.touches[0].clientY - e.touches[1].clientY
+          );
+          pinchZoomStart = Number(document.getElementById("pp-zoom")?.value || 1.15);
+        }
+      }, { passive: true });
+
+      document.addEventListener("touchmove", (e) => {
+        const c = getEl();
+        if (!c || e.target !== c) return;
+        e.preventDefault();
+        if (e.touches.length === 1 && dragStart) {
+          const dx = Math.round((e.touches[0].clientX - dragStart.x) * 0.6);
+          const dy = Math.round((e.touches[0].clientY - dragStart.y) * 0.6);
+          const xEl = document.getElementById("pp-x");
+          const yEl = document.getElementById("pp-y");
+          if (xEl) xEl.value = String(clamp(dragStart.ox + dx, -80, 80));
+          if (yEl) yEl.value = String(clamp(dragStart.oy + dy, -80, 80));
+          updatePassportCrop();
+        } else if (e.touches.length === 2 && pinchDistStart > 0) {
+          const d = Math.hypot(
+            e.touches[0].clientX - e.touches[1].clientX,
+            e.touches[0].clientY - e.touches[1].clientY
+          );
+          const zEl = document.getElementById("pp-zoom");
+          if (zEl) zEl.value = String(clamp(pinchZoomStart * (d / pinchDistStart), 0.7, 2.6).toFixed(2));
+          updatePassportCrop();
+        }
+      }, { passive: false });
+
+      let mouseDrag = null;
+      document.addEventListener("mousedown", (e) => {
+        const c = getEl();
+        if (!c || e.target !== c) return;
+        mouseDrag = {
+          x: e.clientX,
+          y: e.clientY,
+          ox: Number(document.getElementById("pp-x")?.value || 0),
+          oy: Number(document.getElementById("pp-y")?.value || -6)
+        };
+      });
+      document.addEventListener("mousemove", (e) => {
+        if (!mouseDrag) return;
+        const dx = Math.round((e.clientX - mouseDrag.x) * 0.6);
+        const dy = Math.round((e.clientY - mouseDrag.y) * 0.6);
+        const xEl = document.getElementById("pp-x");
+        const yEl = document.getElementById("pp-y");
+        if (xEl) xEl.value = String(clamp(mouseDrag.ox + dx, -80, 80));
+        if (yEl) yEl.value = String(clamp(mouseDrag.oy + dy, -80, 80));
+        updatePassportCrop();
+      });
+      document.addEventListener("mouseup", () => { mouseDrag = null; });
+    })();
 
     function addPassportOrderItem() {
       drawPassportCropCanvas();
@@ -2606,6 +3128,8 @@
       const files = Array.from(e.target.files || []);
       for (const file of files) {
         const ext = (file.name.split(".").pop() || "pdf").toLowerCase();
+        const isImg = file.type.startsWith("image/");
+        const imgUrl = isImg ? URL.createObjectURL(file) : null;
         const doc = {
           id: "d-" + Math.random().toString(36).slice(2, 7),
           name: file.name,
@@ -2613,8 +3137,9 @@
           sizeText: Math.max(1, Math.round(file.size / 1024)) + " KB",
           totalPages: ext === "pdf" ? 4 : 1,
           selectedPagesText: "All",
-          color: file.type.startsWith("image/") ? "color" : "bw",
+          color: "bw",
           paperSize: "A4",
+          fitMode: "actual",
           sidedness: "single",
           orientation: "portrait",
           copies: 1,
@@ -2622,9 +3147,19 @@
           isAadhaar: false,
           unlocked: true,
           pdfDoc: null,
-          imgUrl: file.type.startsWith("image/") ? URL.createObjectURL(file) : null,
+          imgUrl,
+          imgW: 0,
+          imgH: 0,
           curPage: 1
         };
+        if (isImg && imgUrl) {
+          await new Promise((res) => {
+            const probe = new Image();
+            probe.onload = () => { doc.imgW = probe.naturalWidth; doc.imgH = probe.naturalHeight; res(); };
+            probe.onerror = () => res();
+            probe.src = imgUrl;
+          });
+        }
         if (ext === "pdf" && window.pdfjsLib) {
           try {
             const pdf = await pdfjsLib.getDocument({ data: await file.arrayBuffer() }).promise;
@@ -3066,6 +3601,7 @@
         }
       } catch {}
 
+      state.lastPaidOrder = order;
       shop.revenueInr = Number(((shop.revenueInr || 0) + Number(order.total || 0)).toFixed(2));
       state.orders.unshift(order);
       state.transactions.unshift(tx);
@@ -3074,31 +3610,122 @@
         if (hasPassport) shop.inventory.glossySheets = Math.max(0, shop.inventory.glossySheets - 1);
         else shop.inventory.a4Sheets = Math.max(0, shop.inventory.a4Sheets - Math.max(1, state.docs.length));
       }
-      // Enforce zero-storage document purge immediately after dispatch
-      for (const d of state.docs) { d.buffer = null; d.pdfDoc = null; }
       document.getElementById("payment-error-box").classList.add("hidden");
       document.getElementById("upi-return-note").classList.add("hidden");
+      const retryBox = document.getElementById("print-retry-box");
+      const retryMsg = document.getElementById("print-retry-msg");
+      const flagFailBtn = document.getElementById("btn-report-print-fail");
       document.getElementById("track-order-id").textContent = num;
       document.getElementById("track-timeline").innerHTML = `
         <div class="space-y-1 text-[#19243A]">
           <div><strong>1. Payment:</strong> ${method === "COUPON" ? "Coupon Verified (₹0)" : `UPI Paid (₹${total})`}</div>
-          <div><strong>2. Sent to Shop PC:</strong> ${order.status}</div>
+          <div><strong>2. Sent to Shop PC:</strong> ${order.status} &rarr; <span class="text-[#2457E6] font-semibold">${escapeXml(order.targetPrinter || "Default Printer")}</span></div>
           <div><strong>3. Track URL:</strong> <span class="text-[#2457E6] font-semibold">/track/${num.toLowerCase()}-sec</span></div>
         </div>
       `;
+      if (retryBox && retryMsg && flagFailBtn) {
+        retryBox.classList.remove("hidden");
+        retryMsg.textContent = "Payment received! If the printer has an error or paper doesn't come out, click Retry Print (free) below.";
+        flagFailBtn.classList.remove("hidden");
+      }
       if (isAuto) {
         setTimeout(() => {
-          order.status = "Completed";
+          const curOrder = state.orders.find(x => x.number === num) || order;
+          if (String(curOrder.status || "").includes("Failed") || String(curOrder.status || "").includes("Stopped")) return;
+          curOrder.status = "Completed";
+          // Enforce zero-storage document purge once print finishes cleanly
+          for (const d of state.docs) { d.buffer = null; d.pdfDoc = null; }
           document.getElementById("track-timeline").innerHTML = `
             <div class="space-y-1.5 text-[#19243A] fade-in">
               <div><strong>1. Payment:</strong> ${method === "COUPON" ? "Coupon Verified (₹0)" : `UPI Paid (₹${total})`}</div>
-              <div><strong>2. Sent to Computer:</strong> Dispatched via Blaze Print Bridge</div>
+              <div><strong>2. Sent to Computer:</strong> Dispatched via Blaze Print Bridge (${escapeXml(curOrder.targetPrinter || "Printer")})</div>
               <div class="rounded-xl bg-[#16A36A]/12 border border-[#16A36A]/30 px-2.5 py-2 font-bold text-[#16A36A]">
-                Print Completed! Please collect your print from the shop (${shop.name}).
+                Print Completed! Please collect your print from the shop (${escapeXml(shop.name)}).
               </div>
             </div>
           `;
+          if (retryBox && retryMsg) {
+            retryBox.classList.remove("hidden");
+            retryMsg.textContent = "Didn't collect your sheet or printer jammed? You can still Retry Print once without paying again.";
+          }
           showPrintCompleteModal(num, shop.name);
+          renderShopDashboard();
+          persistState();
+        }, 900);
+      }
+      renderShopDashboard();
+      persistState();
+    }
+
+    async function reportPrintFailedFromCustomer() {
+      const shop = getShop();
+      const ord = state.lastPaidOrder || state.orders.find(o => o.shopSlug === shop.slug);
+      if (!ord) return;
+      ord.status = "Failed (Retry Needed)";
+      ord.errorReason = "Customer reported print did not reach printer";
+      try {
+        const res = await fetch("/api/orders", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            action: "mark_failed",
+            shopSlug: shop.slug,
+            orderNumber: ord.number,
+            reason: ord.errorReason
+          })
+        });
+        const data = await res.json().catch(() => ({}));
+        if (res.ok && data.order) Object.assign(ord, data.order);
+      } catch {}
+      const retryMsg = document.getElementById("print-retry-msg");
+      if (retryMsg) retryMsg.textContent = `Order ${ord.number} flagged as Failed — payment (₹${ord.total}) is already received. Click Retry Print below!`;
+      document.getElementById("track-timeline").innerHTML = `<div class="rounded-xl bg-[#E5484D]/10 border border-[#E5484D]/35 px-2.5 py-2 font-bold text-[#991B1B]">Print Failed for ${escapeXml(ord.number)} — Payment Received (&#8377;${ord.total}). Click Retry Print below (No extra payment).</div>`;
+      renderShopDashboard();
+      persistState();
+    }
+
+    async function retryCustomerPrintJob() {
+      const shop = getShop();
+      const ord = state.lastPaidOrder || state.orders.find(o => o.shopSlug === shop.slug);
+      if (!ord) return;
+      const retryMsg = document.getElementById("print-retry-msg");
+      if (retryMsg) retryMsg.textContent = `Retrying print job ${ord.number} (Paid already · ₹0)...`;
+      try {
+        const res = await fetch("/api/orders", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            action: "retry",
+            shopSlug: shop.slug,
+            orderNumber: ord.number,
+            reason: "Customer Retry After Print Error"
+          })
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          if (retryMsg) retryMsg.textContent = data.error || "Could not retry while printer is offline. Wait for shop printer online and try again (no extra charge).";
+          return;
+        }
+        if (data.order) Object.assign(ord, data.order);
+        if (data.tx) state.transactions.unshift(data.tx);
+      } catch {}
+      ord.status = "Queued -> Printing";
+      ord.retryCount = Number(ord.retryCount || 0) + 1;
+      document.getElementById("track-timeline").innerHTML = `
+        <div class="space-y-1 text-[#19243A] fade-in">
+          <div><strong>1. Payment:</strong> Already Verified (&#8377;${ord.total} &middot; &#8377;0 Retry Fee)</div>
+          <div><strong>2. Print Retry #${ord.retryCount}:</strong> Dispatched to ${escapeXml(ord.targetPrinter || "Shop Printer")}</div>
+          <div class="rounded-xl bg-[#ECFDF5] border border-[#16A36A]/30 px-2.5 py-1.5 font-bold text-[#16A36A]">
+            Retry Sent! Collecting print from ${escapeXml(shop.name)}...
+          </div>
+        </div>
+      `;
+      if (retryMsg) retryMsg.textContent = `Retry #${ord.retryCount} dispatched cleanly to printer!`;
+      if (shop.printMode === "automatic" && shop.printerOnline) {
+        setTimeout(() => {
+          ord.status = "Completed";
+          for (const d of state.docs) { d.buffer = null; d.pdfDoc = null; }
+          showPrintCompleteModal(ord.number, shop.name);
           renderShopDashboard();
           persistState();
         }, 900);
@@ -3125,6 +3752,33 @@
       }
     }
 
+    function getPaperDimensionsPx(paperSize, orientation) {
+      // Exact physical sizes at 96 CSS px/inch (~3.7795 px/mm)
+      const dims = {
+        A4: { w: 794, h: 1123, label: "A4 (210×297mm)" },
+        A3: { w: 1123, h: 1587, label: "A3 (297×420mm)" },
+        A5: { w: 559, h: 794, label: "A5 (148×210mm)" },
+        Letter: { w: 816, h: 1056, label: "Letter (216×279mm)" },
+        Legal: { w: 816, h: 1344, label: "Legal (216×356mm)" },
+        "4x6": { w: 384, h: 576, label: "4×6 Photo (102×152mm)" },
+        PVC: { w: 324, h: 204, label: "CR80 PVC (85.6×54mm)" }
+      };
+      const base = dims[paperSize] || dims.A4;
+      const isLand = orientation === "landscape";
+      return {
+        w: isLand ? base.h : base.w,
+        h: isLand ? base.w : base.h,
+        label: base.label
+      };
+    }
+
+    function toggleActiveDocFitMode() {
+      const doc = getActiveDoc();
+      if (!doc) return;
+      doc.fitMode = doc.fitMode === "fill" ? "actual" : "fill";
+      renderAll();
+    }
+
     async function renderPreviewCanvas() {
       const doc = getActiveDoc();
       const targets = [
@@ -3134,6 +3788,7 @@
           sheetBadge: document.getElementById("sheet-badge"),
           caption: document.getElementById("prev-caption"),
           paper: document.getElementById("preview-paper"),
+          sheetFrame: document.getElementById("preview-sheet-frame"),
           pdfBox: document.getElementById("real-pdf-box"),
           fallback: document.getElementById("fallback-preview-box"),
           canvas: document.getElementById("pdf-canvas"),
@@ -3148,6 +3803,7 @@
           sheetBadge: document.getElementById("modal-sheet-badge"),
           caption: document.getElementById("modal-prev-caption"),
           paper: document.getElementById("modal-preview-paper"),
+          sheetFrame: document.getElementById("modal-sheet-frame"),
           pdfBox: document.getElementById("modal-real-pdf-box"),
           fallback: document.getElementById("modal-fallback-preview-box"),
           canvas: document.getElementById("modal-pdf-canvas"),
@@ -3157,6 +3813,15 @@
           isModal: true
         }
       ];
+
+      const modalFitBtn = document.getElementById("modal-fit-btn");
+      if (modalFitBtn && doc) {
+        const isFill = doc.fitMode === "fill";
+        modalFitBtn.textContent = isFill ? "Fill Page: ON" : "Actual Size";
+        modalFitBtn.className = isFill
+          ? "px-2.5 py-1.5 rounded-full bg-[#2457E6] text-white font-extrabold"
+          : "px-2.5 py-1.5 rounded-full border border-[#2457E6]/35 bg-white text-[#2457E6] font-extrabold";
+      }
 
       const docTabs = document.getElementById("modal-doc-tabs");
       if (docTabs) {
@@ -3201,13 +3866,21 @@
           t.fallback.innerHTML = `<div class="h-24 flex items-center justify-center text-center text-xs text-[#718096] px-2">Upload a PDF, Office doc, or photo to preview</div>`;
           continue;
         }
-        if (t.subtitle) t.subtitle.textContent = `${doc.name} · ${doc.paperType ? doc.paperType : doc.paperSize} · ${doc.orientation}`;
+        if (t.subtitle) {
+          const dim = getPaperDimensionsPx(doc.paperSize, doc.orientation);
+          const fitLbl = doc.fitMode === "fill" ? "Fill Page" : "Actual Scale";
+          t.subtitle.textContent = `${doc.name} · ${doc.paperType ? doc.paperType : dim.label} · ${fitLbl}`;
+        }
         if (t.sheetName) t.sheetName.textContent = doc.name;
         if (t.sheetBadge) {
           t.sheetBadge.textContent = doc.color === "color" ? "COLOUR" : "B&W";
           t.sheetBadge.className = doc.color === "color"
             ? "px-1.5 py-0.5 rounded bg-[#FFF5CC] text-[#B45309] font-bold"
             : "px-1.5 py-0.5 rounded bg-[#E7ECF4] text-[#19243A] font-bold";
+        }
+        if (t.sheetFrame) {
+          const dim = getPaperDimensionsPx(doc.paperSize, doc.orientation);
+          t.sheetFrame.style.aspectRatio = `${dim.w} / ${dim.h}`;
         }
         if (t.paper) {
           t.paper.style.filter = doc.color === "bw" ? "grayscale(100%)" : "none";
@@ -3220,6 +3893,9 @@
           t.canvas.classList.remove("hidden");
           if (t.pager) t.pager.classList.remove("hidden");
           t.img.classList.add("hidden");
+          t.canvas.style.width = "100%";
+          t.canvas.style.height = "100%";
+          t.canvas.style.objectFit = "contain";
           try {
             const page = await doc.pdfDoc.getPage(doc.curPage || 1);
             const vp = page.getViewport({ scale: t.isModal ? 1.35 : 1.05 });
@@ -3237,9 +3913,9 @@
           const count = doc.passportCount || 6;
           const src = doc.imgUrl || state.passport.croppedDataUrl || "";
           const cells = Array.from({ length: count }).map(() =>
-            `<div class="aspect-[7/9] rounded-[3px] border border-dashed border-[#2457E6]/45 overflow-hidden bg-white">${src ? `<img src="${src}" class="w-full h-full object-cover" alt="Passport tile" />` : ""}</div>`
+            `<div class="aspect-[35/45] rounded-[2px] border border-dashed border-[#2457E6]/50 overflow-hidden bg-white">${src ? `<img src="${src}" class="w-full h-full object-cover" alt="Passport 35x45mm tile" />` : ""}</div>`
           ).join("");
-          t.fallback.innerHTML = `<div class="grid grid-cols-3 gap-1 p-1 bg-[#F5F8FF] rounded-lg border border-[#E7ECF4]">${cells}</div>`;
+          t.fallback.innerHTML = `<div class="text-[10px] font-bold text-[#16A36A] text-center pb-1">Exact 35 &times; 45 mm &middot; ${count}x on 4&times;6 Sheet</div><div class="grid grid-cols-3 gap-1 p-1.5 bg-[#F5F8FF] rounded-lg border border-[#E7ECF4]">${cells}</div>`;
         } else if (doc.imgUrl) {
           t.pdfBox.classList.remove("hidden");
           t.fallback.classList.add("hidden");
@@ -3247,6 +3923,23 @@
           if (t.pager) t.pager.classList.add("hidden");
           t.img.src = doc.imgUrl;
           t.img.classList.remove("hidden");
+          const dim = getPaperDimensionsPx(doc.paperSize, doc.orientation);
+          const iw = doc.imgW || t.img.naturalWidth || dim.w;
+          const ih = doc.imgH || t.img.naturalHeight || dim.h;
+          if (doc.fitMode === "fill") {
+            // Expand smoothly to fill the selected sheet without cropping any part of the photo
+            t.img.style.width = "100%";
+            t.img.style.height = "100%";
+            t.img.style.objectFit = "contain";
+          } else {
+            // True scale reference to chosen paper: smaller photos keep actual fraction; larger ones squeeze to fit (0 crop!)
+            const scaleToPaper = Math.min(1, dim.w / iw, dim.h / ih);
+            const wPct = Math.max(8, Math.min(100, ((iw * scaleToPaper) / dim.w) * 100));
+            const hPct = Math.max(8, Math.min(100, ((ih * scaleToPaper) / dim.h) * 100));
+            t.img.style.width = wPct.toFixed(1) + "%";
+            t.img.style.height = hPct.toFixed(1) + "%";
+            t.img.style.objectFit = "contain";
+          }
         } else {
           t.pdfBox.classList.add("hidden");
           t.fallback.classList.remove("hidden");
@@ -3704,6 +4397,12 @@
       ].map(([k, l, ico]) => `<button type="button" onclick="updateActiveDoc('color','${k}')" class="${pill(activeColor === k)}">${ico}<span>${l}</span></button>`).join("");
       document.getElementById("pref-sides-group").innerHTML = [["single", "Single"], ["double", "Double"]]
         .map(([k, l]) => `<button type="button" onclick="updateActiveDoc('sidedness','${k}')" class="${pill(activeSides === k)}">${l}</button>`).join("");
+      const fitGroupEl = document.getElementById("pref-fit-group");
+      if (fitGroupEl) {
+        const activeFit = doc?.fitMode || "actual";
+        fitGroupEl.innerHTML = [["actual", "Actual Size"], ["fill", "Fill Page"]]
+          .map(([k, l]) => `<button type="button" onclick="updateActiveDoc('fitMode','${k}')" class="${pill(activeFit === k)}">${l}</button>`).join("");
+      }
 
       renderPreviewCanvas();
       renderPricingAndCheckout();
@@ -4586,8 +5285,9 @@ if (Get-Command Get-Printer -ErrorAction SilentlyContinue) { Get-Printer | Selec
                     </div>
                   </div>
                   <div class="flex flex-wrap items-center gap-1.5 shrink-0">
-                    <span class="font-bold text-[11px] ${String(o.status).includes("Stopped") || String(o.status).includes("Paused") ? "text-[#B45309]" : o.status === "Completed" ? "text-[#16A36A]" : "text-[#2457E6]"}">${escapeXml(o.status)}</span>
+                    <span class="font-bold text-[11px] ${String(o.status).includes("Failed") ? "text-[#E5484D]" : (String(o.status).includes("Stopped") || String(o.status).includes("Paused") ? "text-[#B45309]" : o.status === "Completed" ? "text-[#16A36A]" : "text-[#2457E6]")}">${escapeXml(o.status)}${(o.retryCount || 0) > 0 ? ` (Retry #${o.retryCount})` : ""}</span>
                     <button type="button" onclick="openInvoiceModal('${escapeXml(o.number)}')" class="px-2.5 py-1 rounded-lg bg-white border border-[#E7ECF4] text-[#19243A] font-bold text-[11px]">Invoice</button>
+                    <button type="button" onclick="retryShopOrder('${escapeXml(o.number)}')" class="px-2.5 py-1 rounded-lg bg-[#FFC928] text-[#19243A] font-extrabold text-[11px]">Retry Print</button>
                     <button type="button" onclick="triggerOrderAction('${escapeXml(o.number)}','print')" class="px-2.5 py-1 rounded-lg bg-[#2457E6] text-white font-bold text-[11px]">Print</button>
                     <button type="button" onclick="triggerOrderAction('${escapeXml(o.number)}','stop')" class="px-2 py-1 rounded-lg bg-[#E5484D]/15 text-[#E5484D] font-bold text-[11px]">Stop</button>
                   </div>
@@ -4883,16 +5583,20 @@ if (Get-Command Get-Printer -ErrorAction SilentlyContinue) { Get-Printer | Selec
         ? shopOrders.map(o => `
             <div class="rounded-xl border border-[#E7ECF4] bg-[#F5F8FF] p-2.5 flex flex-wrap items-center justify-between gap-2">
               <div>
-                <div class="font-bold text-[#19243A]">${o.number} ${o.isPassportPhoto ? '<span class="ml-1 px-1.5 py-0.5 rounded bg-[#FFF5CC] text-[#B45309] text-[10px]">Passport</span>' : ''}</div>
-                <div class="text-[#718096]">${o.files} &middot; &#8377;${o.total}${o.targetPrinter ? ` &middot; <span class="text-[#2457E6] font-semibold">${o.targetPrinter}</span>` : ''}</div>
+                <div class="font-bold text-[#19243A]">${escapeXml(o.number)} ${o.isPassportPhoto ? '<span class="ml-1 px-1.5 py-0.5 rounded bg-[#FFF5CC] text-[#B45309] text-[10px]">Passport</span>' : ''}</div>
+                <div class="text-[#718096]">${escapeXml(o.files)} &middot; &#8377;${o.total}${o.targetPrinter ? ` &middot; <span class="text-[#2457E6] font-semibold">${escapeXml(o.targetPrinter)}</span>` : ''}</div>
               </div>
-              <div class="flex items-center gap-1.5">
-                <span class="font-bold ${o.status.includes('Stopped') || o.status.includes('Paused') ? 'text-[#B45309]' : o.status === 'Completed' ? 'text-[#16A36A]' : 'text-[#2457E6]'}">${o.status}</span>
-                <button type="button" onclick="triggerOrderAction('${o.number}','print')" class="px-2 py-1 rounded-lg bg-[#2457E6] text-white font-bold text-[11px]">Print Now</button>
-                <button type="button" onclick="triggerOrderAction('${o.number}','stop')" class="px-2 py-1 rounded-lg bg-[#E5484D]/15 text-[#E5484D] font-bold text-[11px]">Stop</button>
+              <div class="flex flex-wrap items-center gap-1.5">
+                <span class="font-bold ${String(o.status).includes('Failed') ? 'text-[#E5484D]' : (String(o.status).includes('Stopped') || String(o.status).includes('Paused') ? 'text-[#B45309]' : o.status === 'Completed' ? 'text-[#16A36A]' : 'text-[#2457E6]')}">${escapeXml(o.status)}</span>
+                <button type="button" onclick="retryShopOrder('${escapeXml(o.number)}')" class="px-2 py-1 rounded-lg bg-[#FFC928] text-[#19243A] font-extrabold text-[11px]">Retry Print</button>
+                <button type="button" onclick="triggerOrderAction('${escapeXml(o.number)}','print')" class="px-2 py-1 rounded-lg bg-[#2457E6] text-white font-bold text-[11px]">Print Now</button>
+                <button type="button" onclick="triggerOrderAction('${escapeXml(o.number)}','fail')" class="px-2 py-1 rounded-lg bg-[#FFF5F5] border border-[#E5484D]/35 text-[#E5484D] font-bold text-[11px]">Mark Failed</button>
+                <button type="button" onclick="triggerOrderAction('${escapeXml(o.number)}','stop')" class="px-2 py-1 rounded-lg bg-[#E5484D]/15 text-[#E5484D] font-bold text-[11px]">Stop</button>
               </div>
             </div>`).join("")
         : `<div class="text-[#718096]">No matching orders for this filter.</div>`;
+
+      renderShopRetryBanner(shop, shopOrdersAll);
 
       const reportsBody = document.getElementById("shop-reports-body");
       if (reportsBody) {
@@ -4996,10 +5700,133 @@ if (Get-Command Get-Printer -ErrorAction SilentlyContinue) { Get-Printer | Selec
       renderAll();
     }
 
-    function triggerOrderAction(orderNum, action) {
+    let activeBannerOrderNumber = null;
+
+    function renderShopRetryBanner(shop, shopOrdersAll) {
+      const banner = document.getElementById("shop-retry-alert-banner");
+      if (!banner) return;
+      const flagged = shopOrdersAll.find(o =>
+        !o.bannerDismissed &&
+        (String(o.status || "").includes("Failed") ||
+         String(o.status || "").includes("Stopped") ||
+         String(o.status || "").includes("Paused") ||
+         (Number(o.retryCount || 0) > 0 && o.status !== "Completed"))
+      );
+      if (!flagged) {
+        activeBannerOrderNumber = null;
+        banner.classList.add("hidden");
+        return;
+      }
+      activeBannerOrderNumber = flagged.number;
+      banner.classList.remove("hidden");
+      const idEl = document.getElementById("retry-banner-order-id");
+      const cntEl = document.getElementById("retry-banner-count");
+      const infoEl = document.getElementById("retry-banner-info");
+      if (idEl) idEl.textContent = flagged.number;
+      if (cntEl) cntEl.textContent = Number(flagged.retryCount || 0) > 0 ? `Retry #${flagged.retryCount}` : "Print Failed / Hold";
+      if (infoEl) {
+        infoEl.textContent = `Paid ₹${flagged.total} · ${flagged.files} · ${flagged.errorReason || flagged.status}. Change printer or paper below and click Apply & Retry Print.`;
+      }
+      const prnSel = document.getElementById("retry-banner-printer");
+      if (prnSel && document.activeElement !== prnSel) {
+        const routes = shop.printerRoutes || {};
+        const choices = Array.from(new Set([
+          ...(shop.detectedPrinters || []),
+          routes.bw, routes.color, routes.passport, flagged.targetPrinter,
+          "B&W Printer", "Colour Printer", "Photo Printer"
+        ].filter(Boolean)));
+        prnSel.innerHTML = choices.map(p => `<option value="${escapeXml(p)}" ${p === flagged.targetPrinter ? "selected" : ""}>${escapeXml(p)}</option>`).join("");
+      }
+      const papSel = document.getElementById("retry-banner-paper");
+      if (papSel && document.activeElement !== papSel && flagged.paperType) {
+        if (!Array.from(papSel.options).some(opt => opt.value === flagged.paperType)) {
+          const opt = document.createElement("option");
+          opt.value = flagged.paperType;
+          opt.textContent = flagged.paperType;
+          papSel.appendChild(opt);
+        }
+        papSel.value = flagged.paperType;
+      }
+      const typSel = document.getElementById("retry-banner-type");
+      if (typSel && document.activeElement !== typSel && flagged.printType) {
+        typSel.value = flagged.printType;
+      }
+    }
+
+    function dismissRetryBannerOrder() {
+      const o = state.orders.find(x => x.number === activeBannerOrderNumber);
+      if (o) o.bannerDismissed = true;
+      renderShopDashboard();
+    }
+
+    async function applyBannerRetryPrint() {
+      const ordNum = activeBannerOrderNumber;
+      if (!ordNum) return;
+      const targetPrinter = document.getElementById("retry-banner-printer")?.value || "";
+      const paperType = document.getElementById("retry-banner-paper")?.value || "";
+      const printType = document.getElementById("retry-banner-type")?.value || "";
+      await retryShopOrder(ordNum, { targetPrinter, paperType, printType });
+    }
+
+    async function retryShopOrder(orderNum, overrides) {
+      const shop = getShop();
+      const o = state.orders.find(x => x.number === orderNum && x.shopSlug === shop.slug);
+      if (!o) return;
+      o.bannerDismissed = false;
+      activeBannerOrderNumber = o.number;
+      if (overrides?.targetPrinter) o.targetPrinter = overrides.targetPrinter;
+      if (overrides?.paperType) o.paperType = overrides.paperType;
+      if (overrides?.printType) o.printType = overrides.printType;
+      const msgEl = document.getElementById("retry-banner-status-msg");
+      if (msgEl) msgEl.textContent = "Re-queuing paid order to printer...";
+      try {
+        const res = await fetch("/api/orders", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            action: "retry",
+            shopSlug: shop.slug,
+            orderNumber: o.number,
+            targetPrinter: o.targetPrinter,
+            paperType: o.paperType,
+            printType: o.printType,
+            reason: "Shop Dashboard Retry"
+          })
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          if (msgEl) msgEl.textContent = data.error || "Printer is offline — bring bridge online first.";
+          return;
+        }
+        if (data.order) Object.assign(o, data.order);
+        if (data.tx) state.transactions.unshift(data.tx);
+      } catch {}
+      o.status = "Queued -> Printing";
+      o.retryCount = Number(o.retryCount || 0) + 1;
+      if (msgEl) msgEl.textContent = `Retry #${o.retryCount} sent to ${o.targetPrinter || "Default Printer"}!`;
+      renderShopDashboard();
+      persistState();
+    }
+
+    async function triggerOrderAction(orderNum, action) {
+      const shop = getShop();
       const o = state.orders.find(x => x.number === orderNum);
       if (!o) return;
-      o.status = action === "print" ? "Completed" : "Stopped by Shop";
+      if (action === "fail") {
+        o.status = "Failed (Retry Needed)";
+        o.errorReason = "Marked Failed by Shop";
+        o.bannerDismissed = false;
+        try {
+          await fetch("/api/orders", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ action: "mark_failed", shopSlug: shop.slug, orderNumber: o.number, reason: o.errorReason })
+          });
+        } catch {}
+      } else {
+        o.status = action === "print" ? "Completed" : "Stopped by Shop";
+        if (action === "stop") o.bannerDismissed = false;
+      }
       renderShopDashboard();
       persistState();
     }

@@ -189,14 +189,14 @@ while ($true) {
     if ($null -ne $res -and $res.ok -and $null -ne $res.jobs) {
       foreach ($job in $res.jobs) {
         if ([string]$job.shopSlug -ne $ShopSlug) { continue }
-        $key = [string]$job.number
+        $key = ([string]$job.number + "_r" + [string]($(if ($null -ne $job.retryCount) { $job.retryCount } else { 0 })))
         if (-not $seen.ContainsKey($key)) {
           $seen[$key] = $true
           $ok = Dispatch-JobToPrinter $job $bwP $colorP $passportP
           $ack = @{
             shopSlug = $ShopSlug
             pairingCode = $PairingCode
-            orderNumber = $key
+            orderNumber = [string]$job.number
             status = $(if ($ok) { "Completed" } else { "Failed" })
           }
           Invoke-ApiJson ($ApiUrl + "/api/bridge/jobs") "POST" $ack | Out-Null
@@ -456,11 +456,12 @@ for j in data.get("jobs", []):
   if j.get("shopSlug") != slug:
     continue
   num = str(j.get("number", ""))
-  if not num or num in seen:
+  rkey = f"{num}_r{j.get('retryCount', 0)}"
+  if not num or rkey in seen:
     continue
-  seen.add(num)
+  seen.add(rkey)
   with open(seen_file, "a") as fh:
-    fh.write(num + "\\n")
+    fh.write(rkey + "\\n")
   ack = json.dumps({"shopSlug": slug, "pairingCode": code, "orderNumber": num, "status": "Completed"}).encode()
   req = urllib.request.Request(api + "/api/bridge/jobs", data=ack, headers={"Content-Type": "application/json"}, method="POST")
   try:
