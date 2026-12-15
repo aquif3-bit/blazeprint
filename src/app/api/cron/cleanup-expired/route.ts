@@ -1,9 +1,11 @@
 import { NextResponse } from "next/server";
 import { createSupabaseAdminClient } from "@/lib/supabase/server";
+import { timingSafeEqualStr } from "@/lib/auth";
 
 export async function GET(req: Request) {
-  const auth = req.headers.get("authorization");
-  if (process.env.CRON_SECRET && auth !== `Bearer ${process.env.CRON_SECRET}`) {
+  const cronSecret = process.env.CRON_SECRET;
+  const auth = req.headers.get("authorization") ?? "";
+  if (!cronSecret || !timingSafeEqualStr(auth, `Bearer ${cronSecret}`)) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
@@ -14,7 +16,9 @@ export async function GET(req: Request) {
     .limit(100);
 
   if (expiredFiles && expiredFiles.length > 0) {
-    const paths = expiredFiles.flatMap((f) => [f.storage_path, f.preview_storage_path].filter(Boolean) as string[]);
+    const paths = expiredFiles.flatMap((f) =>
+      [f.storage_path, f.preview_storage_path].filter(Boolean) as string[]
+    );
     if (paths.length > 0) {
       await supabase.storage.from("print-documents").remove(paths);
     }

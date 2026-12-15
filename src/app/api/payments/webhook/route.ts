@@ -1,6 +1,7 @@
 import crypto from "node:crypto";
 import { NextResponse } from "next/server";
 import { createSupabaseAdminClient } from "@/lib/supabase/server";
+import { timingSafeEqualStr } from "@/lib/auth";
 
 export async function POST(req: Request) {
   const secret = process.env.RAZORPAY_WEBHOOK_SECRET;
@@ -12,11 +13,20 @@ export async function POST(req: Request) {
   const sig = req.headers.get("x-razorpay-signature") ?? "";
   const expected = crypto.createHmac("sha256", secret).update(rawBody).digest("hex");
 
-  if (!crypto.timingSafeEqual(Buffer.from(sig), Buffer.from(expected))) {
+  if (!timingSafeEqualStr(sig, expected)) {
     return NextResponse.json({ error: "Invalid webhook signature" }, { status: 401 });
   }
 
-  const event = JSON.parse(rawBody);
+  let event: {
+    event?: string;
+    payload?: { payment?: { entity?: { id?: string; order_id?: string; amount?: number; notes?: { blaze_order_id?: string; shop_id?: string } } } };
+  };
+  try {
+    event = JSON.parse(rawBody);
+  } catch {
+    return NextResponse.json({ error: "Malformed JSON webhook body" }, { status: 400 });
+  }
+
   const supabase = createSupabaseAdminClient();
   const payment = event?.payload?.payment?.entity;
   const orderId = payment?.notes?.blaze_order_id;
@@ -28,12 +38,12 @@ export async function POST(req: Request) {
       .eq("id", orderId);
 
     await supabase.from("payments").insert({
-      shop_id: payment.notes.shop_id,
+      shop_id: payment?.notes?.shop_id,
       order_id: orderId,
       provider: "razorpay",
-      provider_order_id: payment.order_id,
-      provider_payment_id: payment.id,
-      amount_paise: payment.amount,
+      provider_order_id: payment?.order_id,
+      provider_payment_id: payment?.id,
+      amount_paise: payment?.amount,
       currency: "INR",
       status: "paid",
       verified_at: new Date().toISOString(),

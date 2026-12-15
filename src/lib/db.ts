@@ -56,6 +56,9 @@ export async function ensureDatabaseSchema(pool: Pool): Promise<void> {
       phone text,
       email text,
       address text,
+      city text,
+      lat double precision,
+      lng double precision,
       operating_hours text default '9:00 AM - 9:00 PM',
       status text not null default 'active',
       currency text not null default 'INR',
@@ -65,9 +68,24 @@ export async function ensureDatabaseSchema(pool: Pool): Promise<void> {
       upi_id text,
       upi_payee_name text,
       custom_qr_url text,
+      bridge_online boolean not null default false,
+      pairing_code text,
+      detected_printers jsonb not null default '[]'::jsonb,
+      bridge_os text,
+      bridge_last_seen timestamptz,
       created_at timestamptz not null default now(),
       updated_at timestamptz not null default now()
     );
+
+    alter table public.shops
+      add column if not exists city text,
+      add column if not exists lat double precision,
+      add column if not exists lng double precision,
+      add column if not exists bridge_online boolean not null default false,
+      add column if not exists pairing_code text,
+      add column if not exists detected_printers jsonb not null default '[]'::jsonb,
+      add column if not exists bridge_os text,
+      add column if not exists bridge_last_seen timestamptz;
   `);
 
   schemaInitialized = true;

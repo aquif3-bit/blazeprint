@@ -1,0 +1,125 @@
+import { NextResponse } from "next/server";
+import { ensureDatabaseSchema, getDbPool } from "@/lib/db";
+import { getSeedPlatformState, normalizePlatformState, timingSafeEqualStr } from "@/lib/auth";
+
+export const dynamic = "force-dynamic";
+
+export async function POST(req: Request) {
+  const pool = getDbPool();
+  if (!pool) {
+    return NextResponse.json({ ok: false, error: "POSTGRES_URL is not configured" }, { status: 503 });
+  }
+
+  try {
+    const body = (await req.json()) as {
+      shopSlug?: string;
+      pairingCode?: string;
+      status?: "online" | "offline" | "uninstalled";
+      printers?: string[];
+      os?: string;
+    };
+
+    const pairingCode = (body.pairingCode || "").trim().toUpperCase();
+    const shopSlug = (body.shopSlug || "").trim().toLowerCase();
+    const auth = req.headers.get("authorization") ?? "";
+    const deviceSecret = process.env.BRIDGE_PAIRING_SECRET || "";
+    const hasSecretAuth = Boolean(deviceSecret && timingSafeEqualStr(auth, `Bearer ${deviceSecret}`));
+
+    if (!hasSecretAuth && !pairingCode) {
+      return NextResponse.json({ ok: false, error: "Pairing code or device secret required" }, { status: 401 });
+    }
+
+    await ensureDatabaseSchema(pool);
+    const res = await pool.query(
+      "select data from public.blaze_platform_state where id = 'global' limit 1"
+    );
+    const current = res.rows[0]?.data
+      ? normalizePlatformState(res.rows[0].data)
+      : getSeedPlatformState();
+
+    const shop = current.shops.find((s) => {
+      const slugMatch = !shopSlug || s.slug.toLowerCase() === shopSlug;
+      if (!slugMatch) return false;
+      if (hasSecretAuth) return Boolean(shopSlug);
+      return (s.pairingCode || "").toUpperCase() === pairingCode;
+    });
+
+    if (!shop) {
+      return NextResponse.json({ ok: false, error: "Invalid shop slug or pairing code" }, { status: 401 });
+    }
+
+    const nextOnline = body.status === "online";
+    shop.printerOnline = nextOnline;
+    if (body.os) shop.bridgeOs = nextOnline ? String(body.os).slice(0, 80) : "";
+    shop.bridgeLastSeen = nextOnline ? new Date().toISOString() : null;
+
+    if (Array.isArray(body.printers)) {
+      const cleanPrinters = Array.from(
+        new Set(body.printers.map((p) => String(p || "").trim()).filter(Boolean))
+      ).slice(0, 30);
+      shop.detectedPrinters = cleanPrinters;
+      if (cleanPrinters.length > 0) {
+        shop.printerRoutes = {
+          bw: shop.printerRoutes.bw || cleanPrinters[0],
+          color: shop.printerRoutes.color || cleanPrinters[0],
+          passport: shop.printerRoutes.passport || cleanPrinters[0],
+        };
+      }
+    } else if (body.status === "uninstalled") {
+      shop.detectedPrinters = [];
+    }
+
+    const nowTime = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+    current.auditLogs = [
+      {
+        time: nowTime,
+        actor: "Print Bridge",
+        detail: `${shop.name} bridge reported ${body.status || (nextOnline ? "online" : "offline")} (${shop.detectedPrinters.length} printer(s)${shop.bridgeOs ? `, ${shop.bridgeOs}` : ""}).`,
+      },
+      ...(current.auditLogs || []),
+    ].slice(0, 40);
+
+    await pool.query(
+      `
+      insert into public.blaze_platform_state (id, data, version, updated_at)
+      values ('global', $1::jsonb, 1, now())
+      on conflict (id) do update
+      set data = excluded.data,
+          version = public.blaze_platform_state.version + 1,
+          updated_at = now()
+      `,
+      [JSON.stringify(current)]
+    );
+
+    await pool.query(
+      `
+      update public.shops
+      set bridge_online = $2,
+          detected_printers = $3::jsonb,
+          bridge_os = $4,
+          bridge_last_seen = $5,
+          updated_at = now()
+      where slug = $1
+      `,
+      [
+        shop.slug,
+        shop.printerOnline,
+        JSON.stringify(shop.detectedPrinters),
+        shop.bridgeOs || null,
+        shop.bridgeLastSeen,
+      ]
+    );
+
+    return NextResponse.json({
+      ok: true,
+      shopSlug: shop.slug,
+      shopName: shop.name,
+      printerOnline: shop.printerOnline,
+      detectedPrinters: shop.detectedPrinters,
+      printerRoutes: shop.printerRoutes,
+    });
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : "Heartbeat failed";
+    return NextResponse.json({ ok: false, error: msg }, { status: 500 });
+  }
+}

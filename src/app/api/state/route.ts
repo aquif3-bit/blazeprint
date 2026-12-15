@@ -1,36 +1,85 @@
 import { NextResponse } from "next/server";
 import { ensureDatabaseSchema, getDbPool } from "@/lib/db";
-
-interface SyncShopRecord {
-  id?: string;
-  slug: string;
-  name: string;
-  address?: string;
-  phone?: string;
-  welcome?: string;
-  status?: string;
-  upiId?: string;
-  customQrUrl?: string | null;
-  customLogoUrl?: string | null;
-  adminEmail?: string;
-}
-
-interface SyncPayload {
-  shops: SyncShopRecord[];
-  platform: Record<string, unknown>;
-  pendingShops?: unknown[];
-  orders?: unknown[];
-  transactions?: unknown[];
-}
+import {
+  getSeedPlatformState,
+  getSessionFromRequest,
+  normalizePlatformState,
+  sanitizeStateForSession,
+  type PlatformState,
+  type StoreRecord,
+} from "@/lib/auth";
 
 export const dynamic = "force-dynamic";
 
-export async function GET() {
+async function syncShopsTable(pool: NonNullable<ReturnType<typeof getDbPool>>, shops: StoreRecord[]) {
+  for (const shop of shops) {
+    if (!shop.slug || !shop.name) continue;
+    const safeStatus = shop.status === "suspended" ? "suspended" : "active";
+    await pool.query(
+      `
+      insert into public.shops (
+        name, slug, logo_url, welcome_title, welcome_message, phone, email, address, city, lat, lng,
+        status, upi_id, custom_qr_url, bridge_online, pairing_code, detected_printers
+      )
+      values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17::jsonb)
+      on conflict (slug) do update
+      set name = excluded.name,
+          logo_url = excluded.logo_url,
+          welcome_title = excluded.welcome_title,
+          welcome_message = excluded.welcome_message,
+          phone = excluded.phone,
+          email = excluded.email,
+          address = excluded.address,
+          city = excluded.city,
+          lat = excluded.lat,
+          lng = excluded.lng,
+          status = excluded.status,
+          upi_id = excluded.upi_id,
+          custom_qr_url = excluded.custom_qr_url,
+          bridge_online = excluded.bridge_online,
+          pairing_code = coalesce(public.shops.pairing_code, excluded.pairing_code),
+          detected_printers = excluded.detected_printers,
+          updated_at = now()
+      `,
+      [
+        shop.name,
+        shop.slug,
+        shop.customLogoUrl ?? null,
+        shop.name,
+        shop.welcome ?? `Welcome to ${shop.name}! Upload documents and print via QR.`,
+        shop.phone ?? null,
+        shop.adminEmail ?? null,
+        shop.address ?? null,
+        shop.city ?? null,
+        typeof shop.lat === "number" ? shop.lat : null,
+        typeof shop.lng === "number" ? shop.lng : null,
+        safeStatus,
+        shop.upiId ?? null,
+        shop.customQrUrl ?? null,
+        Boolean(shop.printerOnline),
+        shop.pairingCode ?? null,
+        JSON.stringify(Array.isArray(shop.detectedPrinters) ? shop.detectedPrinters : []),
+      ]
+    );
+  }
+}
+
+export async function GET(req: Request) {
+  const session = getSessionFromRequest(req);
   const pool = getDbPool();
   if (!pool) {
+    const seed = getSeedPlatformState();
     return NextResponse.json(
-      { ok: false, configured: false, error: "POSTGRES_URL is not configured on Vercel" },
-      { status: 503 }
+      {
+        ok: true,
+        configured: false,
+        initialized: false,
+        version: 0,
+        role: session?.role ?? null,
+        sessionShopSlug: session?.shopSlug ?? null,
+        state: sanitizeStateForSession(seed, session),
+      },
+      { headers: { "Cache-Control": "no-store, no-cache, must-revalidate" } }
     );
   }
 
@@ -41,16 +90,32 @@ export async function GET() {
     );
 
     if (result.rows.length === 0) {
-      return NextResponse.json({
-        ok: true,
-        configured: true,
-        initialized: false,
-        version: 0,
-        state: null,
-      });
+      const seed = getSeedPlatformState();
+      await pool.query(
+        `
+        insert into public.blaze_platform_state (id, data, version, updated_at)
+        values ('global', $1::jsonb, 1, now())
+        on conflict (id) do nothing
+        `,
+        [JSON.stringify(seed)]
+      );
+      await syncShopsTable(pool, seed.shops);
+      return NextResponse.json(
+        {
+          ok: true,
+          configured: true,
+          initialized: true,
+          version: 1,
+          role: session?.role ?? null,
+          sessionShopSlug: session?.shopSlug ?? null,
+          state: sanitizeStateForSession(seed, session),
+        },
+        { headers: { "Cache-Control": "no-store, no-cache, must-revalidate" } }
+      );
     }
 
     const row = result.rows[0];
+    const normalized = normalizePlatformState(row.data);
     return NextResponse.json(
       {
         ok: true,
@@ -58,7 +123,9 @@ export async function GET() {
         initialized: true,
         version: Number(row.version),
         updatedAt: row.updated_at,
-        state: row.data,
+        role: session?.role ?? null,
+        sessionShopSlug: session?.shopSlug ?? null,
+        state: sanitizeStateForSession(normalized, session),
       },
       { headers: { "Cache-Control": "no-store, no-cache, must-revalidate" } }
     );
@@ -69,6 +136,14 @@ export async function GET() {
 }
 
 export async function POST(req: Request) {
+  const session = getSessionFromRequest(req);
+  if (!session) {
+    return NextResponse.json(
+      { ok: false, error: "Authentication required to modify platform or store state." },
+      { status: 401 }
+    );
+  }
+
   const pool = getDbPool();
   if (!pool) {
     return NextResponse.json(
@@ -78,20 +153,129 @@ export async function POST(req: Request) {
   }
 
   try {
-    const body = (await req.json()) as SyncPayload;
-    if (!body || !Array.isArray(body.shops) || body.shops.length === 0 || !body.platform) {
+    const incoming = (await req.json()) as Partial<PlatformState>;
+    if (!incoming || !Array.isArray(incoming.shops)) {
       return NextResponse.json({ ok: false, error: "Invalid state payload" }, { status: 400 });
     }
 
     await ensureDatabaseSchema(pool);
+    const existingRes = await pool.query(
+      "select data from public.blaze_platform_state where id = 'global' limit 1"
+    );
+    const current = existingRes.rows[0]?.data
+      ? normalizePlatformState(existingRes.rows[0].data)
+      : getSeedPlatformState();
 
-    const payloadToSave = {
-      shops: body.shops,
-      platform: body.platform,
-      pendingShops: Array.isArray(body.pendingShops) ? body.pendingShops : [],
-      orders: Array.isArray(body.orders) ? body.orders : [],
-      transactions: Array.isArray(body.transactions) ? body.transactions : [],
-    };
+    let nextState: PlatformState;
+
+    if (session.role === "master") {
+      // Preserve stored passwords if client leaves password input blank ("")
+      const existingBySlug = new Map(current.shops.map((s) => [s.slug, s]));
+      const pendingBySlug = new Map(
+        current.pendingShops.map((p) => [String(p.slug || ""), p as Record<string, unknown>])
+      );
+      const mergedShops = incoming.shops.map((s) => {
+        const prev = existingBySlug.get(s.slug);
+        const prevPend = pendingBySlug.get(s.slug);
+        const resolvedPass =
+          s.adminPass && s.adminPass.trim()
+            ? s.adminPass
+            : prev?.adminPass || (typeof prevPend?.pass === "string" && prevPend.pass) || "BlazeShop#2026";
+        return {
+          ...prev,
+          ...s,
+          adminPass: resolvedPass,
+          pairingCode: s.pairingCode || prev?.pairingCode || (typeof prevPend?.pairingCode === "string" ? prevPend.pairingCode : undefined),
+        };
+      });
+
+      const mergedPending = Array.isArray(incoming.pendingShops)
+        ? incoming.pendingShops.map((p) => {
+            const pObj = p as Record<string, unknown>;
+            const prevP = current.pendingShops.find((x) => x.id === pObj.id) as Record<string, unknown> | undefined;
+            return { ...prevP, ...pObj, pass: pObj.pass || prevP?.pass || "BlazeShop#2026" };
+          })
+        : current.pendingShops;
+
+      nextState = normalizePlatformState({
+        shops: mergedShops,
+        platform: {
+          ...current.platform,
+          ...(incoming.platform || {}),
+          masterPass:
+            incoming.platform?.masterPass && incoming.platform.masterPass.trim()
+              ? incoming.platform.masterPass
+              : current.platform.masterPass,
+          supabaseAnonKey:
+            incoming.platform?.supabaseAnonKey &&
+            incoming.platform.supabaseAnonKey !== "***configured***"
+              ? incoming.platform.supabaseAnonKey
+              : current.platform.supabaseAnonKey,
+        },
+        pendingShops: mergedPending,
+        orders: Array.isArray(incoming.orders) ? incoming.orders : current.orders,
+        transactions: Array.isArray(incoming.transactions) ? incoming.transactions : current.transactions,
+        auditLogs: Array.isArray(incoming.auditLogs) ? incoming.auditLogs : current.auditLogs,
+      });
+    } else {
+      // Shop admin can ONLY update their own shop's operational/branding settings
+      const targetSlug = session.shopSlug;
+      const incomingShop = incoming.shops.find((s) => s.slug === targetSlug);
+      if (!targetSlug || !incomingShop) {
+        return NextResponse.json({ ok: false, error: "Forbidden: cannot edit other stores." }, { status: 403 });
+      }
+      const nextShops = current.shops.map((prev) => {
+        if (prev.slug !== targetSlug) return prev;
+        return {
+          ...prev,
+          name: incomingShop.name || prev.name,
+          address: incomingShop.address ?? prev.address,
+          city: incomingShop.city ?? prev.city,
+          lat: typeof incomingShop.lat === "number" ? incomingShop.lat : incomingShop.lat === null ? null : prev.lat,
+          lng: typeof incomingShop.lng === "number" ? incomingShop.lng : incomingShop.lng === null ? null : prev.lng,
+          phone: incomingShop.phone ?? prev.phone,
+          welcome: incomingShop.welcome ?? prev.welcome,
+          upiId: incomingShop.upiId || prev.upiId,
+          customQrUrl: incomingShop.customQrUrl !== undefined ? incomingShop.customQrUrl : prev.customQrUrl,
+          customLogoUrl: incomingShop.customLogoUrl !== undefined ? incomingShop.customLogoUrl : prev.customLogoUrl,
+          printerOnline:
+            typeof incomingShop.printerOnline === "boolean" ? incomingShop.printerOnline : prev.printerOnline,
+          printMode: incomingShop.printMode || prev.printMode,
+          passportPrintMode: incomingShop.passportPrintMode || prev.passportPrintMode,
+          passportPaperType: incomingShop.passportPaperType || prev.passportPaperType,
+          passportCustomPaper: incomingShop.passportCustomPaper ?? prev.passportCustomPaper,
+          detectedPrinters: Array.isArray(incomingShop.detectedPrinters)
+            ? incomingShop.detectedPrinters
+            : prev.detectedPrinters,
+          printerRoutes: incomingShop.printerRoutes || prev.printerRoutes,
+          inventory: incomingShop.inventory || prev.inventory,
+          rates: prev.access.canEditPricing ? incomingShop.rates || prev.rates : prev.rates,
+          coupons: Array.isArray(incomingShop.coupons) ? incomingShop.coupons : prev.coupons,
+          adminEmail: incomingShop.adminEmail || prev.adminEmail,
+          adminPass:
+            incomingShop.adminPass && incomingShop.adminPass.trim()
+              ? incomingShop.adminPass
+              : prev.adminPass,
+        };
+      });
+
+      const otherOrders = current.orders.filter((o) => o.shopSlug !== targetSlug);
+      const shopOrders = Array.isArray(incoming.orders)
+        ? incoming.orders.filter((o) => o.shopSlug === targetSlug)
+        : current.orders.filter((o) => o.shopSlug === targetSlug);
+
+      const otherTx = current.transactions.filter((t) => t.shopSlug !== targetSlug);
+      const shopTx = Array.isArray(incoming.transactions)
+        ? incoming.transactions.filter((t) => t.shopSlug === targetSlug)
+        : current.transactions.filter((t) => t.shopSlug === targetSlug);
+
+      nextState = {
+        ...current,
+        shops: nextShops,
+        orders: [...shopOrders, ...otherOrders].slice(0, 200),
+        transactions: [...shopTx, ...otherTx].slice(0, 300),
+      };
+    }
 
     const upsertState = await pool.query(
       `
@@ -103,44 +287,10 @@ export async function POST(req: Request) {
           updated_at = now()
       returning version, updated_at
       `,
-      [JSON.stringify(payloadToSave)]
+      [JSON.stringify(nextState)]
     );
 
-    for (const shop of body.shops) {
-      if (!shop.slug || !shop.name) continue;
-      const safeStatus = shop.status === "suspended" ? "suspended" : "active";
-      await pool.query(
-        `
-        insert into public.shops (name, slug, logo_url, welcome_title, welcome_message, phone, email, address, status, upi_id, custom_qr_url)
-        values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
-        on conflict (slug) do update
-        set name = excluded.name,
-            logo_url = excluded.logo_url,
-            welcome_title = excluded.welcome_title,
-            welcome_message = excluded.welcome_message,
-            phone = excluded.phone,
-            email = excluded.email,
-            address = excluded.address,
-            status = excluded.status,
-            upi_id = excluded.upi_id,
-            custom_qr_url = excluded.custom_qr_url,
-            updated_at = now()
-        `,
-        [
-          shop.name,
-          shop.slug,
-          shop.customLogoUrl ?? null,
-          shop.name,
-          shop.welcome ?? `Welcome to ${shop.name}! Upload documents and print via QR.`,
-          shop.phone ?? null,
-          shop.adminEmail ?? null,
-          shop.address ?? null,
-          safeStatus,
-          shop.upiId ?? null,
-          shop.customQrUrl ?? null,
-        ]
-      );
-    }
+    await syncShopsTable(pool, nextState.shops);
 
     const row = upsertState.rows[0];
     return NextResponse.json({
