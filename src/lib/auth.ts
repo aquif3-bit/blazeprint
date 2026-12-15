@@ -22,6 +22,11 @@ export interface StoreRecord {
   lat?: number | null;
   lng?: number | null;
   phone: string;
+  loginPhone?: string;
+  timings?: string;
+  description?: string;
+  photoUrl?: string | null;
+  previewDrops?: number;
   welcome: string;
   status: string;
   printerOnline: boolean;
@@ -89,6 +94,9 @@ export const RESERVED_SLUGS = new Set([
   "track",
   "_next",
   "favicon.ico",
+  "manifest.webmanifest",
+  "sw.js",
+  "icon.svg",
 ]);
 
 function getSigningSecret(): string {
@@ -101,6 +109,19 @@ function getSigningSecret(): string {
   );
 }
 
+export function normalizePhoneDigits(raw: string | undefined | null): string {
+  const digits = String(raw || "").replace(/\D/g, "");
+  if (digits.length >= 10) return digits.slice(-10);
+  return digits;
+}
+
+export function looksLikePhone(raw: string | undefined | null): boolean {
+  const trimmed = String(raw || "").trim();
+  if (!trimmed || trimmed.includes("@")) return false;
+  const digits = trimmed.replace(/\D/g, "");
+  return digits.length >= 7 && digits.length <= 15 && /^[+\d\s()-]+$/.test(trimmed);
+}
+
 export function timingSafeEqualStr(a: string, b: string): boolean {
   const bufA = Buffer.from(a, "utf8");
   const bufB = Buffer.from(b, "utf8");
@@ -108,7 +129,7 @@ export function timingSafeEqualStr(a: string, b: string): boolean {
   return crypto.timingSafeEqual(bufA, bufB);
 }
 
-export function signSessionToken(payload: Omit<SessionPayload, "exp">, ttlSeconds = 60 * 60 * 24 * 7): string {
+export function signSessionToken(payload: Omit<SessionPayload, "exp">, ttlSeconds = 60 * 60 * 24 * 30): string {
   const fullPayload: SessionPayload = {
     ...payload,
     exp: Math.floor(Date.now() / 1000) + ttlSeconds,
@@ -153,7 +174,7 @@ export function getSessionFromRequest(req: Request): SessionPayload | null {
   return verifySessionToken(cookies[SESSION_COOKIE_NAME]);
 }
 
-export function buildSessionCookieHeader(token: string, maxAgeSeconds = 60 * 60 * 24 * 7): string {
+export function buildSessionCookieHeader(token: string, maxAgeSeconds = 60 * 60 * 24 * 30): string {
   const isProd = process.env.NODE_ENV === "production" || process.env.VERCEL === "1";
   const parts = [
     `${SESSION_COOKIE_NAME}=${encodeURIComponent(token)}`,
@@ -191,6 +212,11 @@ export function getSeedPlatformState(): PlatformState {
         lat: 23.3441,
         lng: 85.3096,
         phone: "+91 98000 12345",
+        loginPhone: "9800012345",
+        timings: "9:00 AM - 9:00 PM",
+        description: "Fast B&W, Colour laser prints, Aadhaar PVC cards & instant Passport Photo sheets.",
+        photoUrl: null,
+        previewDrops: 0,
         welcome: "Your Smart Document Printing Service. Upload your files, choose your preferences and get your prints in minutes.",
         status: "active",
         printerOnline: false,
@@ -263,7 +289,7 @@ export function getSeedPlatformState(): PlatformState {
         },
         {
           q: "How do I display my store QR code for walk-in customers?",
-          a: "Click Print QR Poster or Download SVG under Shop QR Poster and place it at your billing counter, wall, or glass entrance.",
+          a: "Click Print A4 QR Poster under Shop QR Poster and place it at your billing counter, wall, or glass entrance.",
         },
       ],
     },
@@ -297,6 +323,12 @@ export function normalizePlatformState(raw: unknown): PlatformState {
     name: cleanTextMojibake(s.name) || seed.shops[0].name,
     address: cleanTextMojibake(s.address),
     welcome: cleanTextMojibake(s.welcome),
+    phone: s.phone !== undefined ? cleanTextMojibake(s.phone) : "",
+    loginPhone: s.loginPhone || (looksLikePhone(s.phone) && s.phone !== "+91 90000 00000" ? normalizePhoneDigits(s.phone) : ""),
+    timings: cleanTextMojibake(s.timings || ""),
+    description: cleanTextMojibake(s.description || ""),
+    photoUrl: s.photoUrl ?? null,
+    previewDrops: Number.isFinite(Number(s.previewDrops)) ? Number(s.previewDrops) : 0,
     lat: typeof s.lat === "number" && Number.isFinite(s.lat) ? s.lat : null,
     lng: typeof s.lng === "number" && Number.isFinite(s.lng) ? s.lng : null,
     daysLeft: Number.isFinite(Number(s.daysLeft)) ? Number(s.daysLeft) : 30,
@@ -350,6 +382,7 @@ export function normalizePlatformState(raw: unknown): PlatformState {
 }
 
 export function sanitizeShopPublic(shop: StoreRecord) {
+  const realPhone = shop.phone && shop.phone !== "+91 90000 00000" ? shop.phone : "";
   return {
     id: shop.id,
     slug: shop.slug,
@@ -358,7 +391,10 @@ export function sanitizeShopPublic(shop: StoreRecord) {
     city: shop.city || "",
     lat: typeof shop.lat === "number" ? shop.lat : null,
     lng: typeof shop.lng === "number" ? shop.lng : null,
-    phone: shop.phone,
+    phone: realPhone,
+    timings: shop.timings || "",
+    description: shop.description || "",
+    photoUrl: shop.photoUrl ?? null,
     welcome: shop.welcome,
     status: shop.status,
     printerOnline: Boolean(shop.printerOnline),

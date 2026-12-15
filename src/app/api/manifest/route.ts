@@ -7,6 +7,7 @@ export const dynamic = "force-dynamic";
 export async function GET(req: Request) {
   const url = new URL(req.url);
   const slug = (url.searchParams.get("slug") || "").trim().toLowerCase();
+  const mode = (url.searchParams.get("mode") || "store").trim().toLowerCase();
 
   let name = "Blaze Print — Smart QR Printing";
   let shortName = "Blaze Print";
@@ -34,9 +35,19 @@ export async function GET(req: Request) {
         .map((w) => (w ? w[0].toUpperCase() + w.slice(1) : ""))
         .join(" ");
     }
-    name = `${shopName} — Blaze Print`;
-    shortName = shopName.slice(0, 14) || "Blaze Print";
-    startUrl = `/${encodeURIComponent(slug)}`;
+    if (mode === "dashboard") {
+      name = `${shopName} — Live Dashboard`;
+      shortName = `${shopName.slice(0, 10)} Dash`;
+      startUrl = "/admin";
+    } else {
+      name = `${shopName} — Blaze Print`;
+      shortName = shopName.slice(0, 14) || "Blaze Print";
+      startUrl = `/${encodeURIComponent(slug)}`;
+    }
+  } else if (mode === "dashboard") {
+    name = "Blaze Print — Shop Live Dashboard";
+    shortName = "Blaze Dash";
+    startUrl = "/admin";
   }
 
   return NextResponse.json(
@@ -49,7 +60,7 @@ export async function GET(req: Request) {
       display: "standalone",
       background_color: "#F5F8FF",
       theme_color: "#2457E6",
-      orientation: "portrait-primary",
+      orientation: mode === "dashboard" ? "any" : "portrait-primary",
       icons: [
         {
           src: "/icon.svg",

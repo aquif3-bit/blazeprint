@@ -176,6 +176,44 @@
       pointer-events: none;
     }
 
+    @keyframes bpBlazeGlow {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(255, 201, 40, 0.55), 0 0 28px 2px rgba(22, 163, 106, 0.35); }
+      50% { box-shadow: 0 0 0 12px rgba(255, 201, 40, 0), 0 0 42px 8px rgba(255, 201, 40, 0.45); }
+    }
+    .bp-blaze-ring { animation: bpBlazeGlow 1.5s ease-in-out infinite; }
+
+    @media print {
+      @page { size: A4 portrait; margin: 0; }
+      body.printing-qr-poster * { visibility: hidden !important; }
+      body.printing-qr-poster #a4-qr-poster-print-area,
+      body.printing-qr-poster #a4-qr-poster-print-area * { visibility: visible !important; }
+      body.printing-qr-poster #a4-qr-poster-print-area {
+        position: fixed !important;
+        inset: 0 !important;
+        width: 210mm !important;
+        height: 297mm !important;
+        max-width: none !important;
+        margin: 0 !important;
+        border-radius: 0 !important;
+        border: none !important;
+        box-shadow: none !important;
+        display: flex !important;
+        flex-direction: column !important;
+        justify-content: space-between !important;
+        z-index: 99999 !important;
+        -webkit-print-color-adjust: exact !important;
+        print-color-adjust: exact !important;
+      }
+      body.printing-invoice * { visibility: hidden !important; }
+      body.printing-invoice #invoice-print-card,
+      body.printing-invoice #invoice-print-card * { visibility: visible !important; }
+      body.printing-invoice #invoice-print-card {
+        position: fixed !important;
+        inset: 12mm !important;
+        box-shadow: none !important;
+      }
+    }
+
     @media (min-width: 720px) {
       .split-customer {
         display: grid;
@@ -407,8 +445,8 @@
 
           <div id="portal-panel-signin" class="space-y-3">
             <label class="block space-y-1">
-              <span class="text-xs font-bold text-[#718096]">Email or Username</span>
-              <input id="portal-login-email" type="email" placeholder="Enter your store or admin email" class="w-full rounded-xl border border-[#E7ECF4] bg-[#F5F8FF] px-3.5 py-2.5 text-sm font-semibold" />
+              <span class="text-xs font-bold text-[#718096]">Email, Phone Number or Username</span>
+              <input id="portal-login-email" type="text" placeholder="Email or Phone (e.g. 9876543210)" class="w-full rounded-xl border border-[#E7ECF4] bg-[#F5F8FF] px-3.5 py-2.5 text-sm font-semibold" />
             </label>
             <label class="block space-y-1">
               <span class="text-xs font-bold text-[#718096]">Password</span>
@@ -421,13 +459,28 @@
           </div>
 
           <div id="portal-panel-signup" class="hidden space-y-2.5 text-xs">
-            <p class="text-[#718096]">Create your print shop account to receive your custom QR code and storefront link (<code>/&lt;shopname&gt;</code>).</p>
-            <input id="portal-su-shop-name" type="text" placeholder="Shop Name (e.g. Apex Xerox)" class="w-full rounded-xl border border-[#E7ECF4] bg-[#F5F8FF] px-3.5 py-2.5 text-sm font-semibold" />
-            <input id="portal-su-shop-city" type="text" placeholder="Address / City" class="w-full rounded-xl border border-[#E7ECF4] bg-[#F5F8FF] px-3.5 py-2.5 text-sm font-semibold" />
-            <input id="portal-su-email" type="email" placeholder="Owner Email (used for login)" class="w-full rounded-xl border border-[#E7ECF4] bg-[#F5F8FF] px-3.5 py-2.5 text-sm font-semibold" />
+            <p class="text-[#718096]">Create your print shop account to receive your custom QR code and storefront link (<code>/&lt;shopname&gt;</code>). Only <strong>*</strong> fields are required.</p>
+            <input id="portal-su-shop-name" type="text" placeholder="Store Name * (e.g. Apex Xerox)" class="w-full rounded-xl border border-[#E7ECF4] bg-[#F5F8FF] px-3.5 py-2.5 text-sm font-semibold" />
+            <input id="portal-su-email" type="text" placeholder="Login Username * (Email OR Phone Number)" class="w-full rounded-xl border border-[#E7ECF4] bg-[#F5F8FF] px-3.5 py-2.5 text-sm font-semibold" />
             <div class="grid grid-cols-2 gap-2">
-              <input id="portal-su-upi" type="text" placeholder="UPI ID (shop@okicici)" class="w-full rounded-xl border border-[#E7ECF4] bg-[#F5F8FF] px-3 py-2.5 text-sm font-semibold" />
-              <input id="portal-su-pass" type="password" placeholder="Create Password" class="w-full rounded-xl border border-[#E7ECF4] bg-[#F5F8FF] px-3 py-2.5 text-sm font-semibold" />
+              <input id="portal-su-pass" type="password" placeholder="Password *" class="w-full rounded-xl border border-[#E7ECF4] bg-[#F5F8FF] px-3 py-2.5 text-sm font-semibold" />
+              <input id="portal-su-upi" type="text" placeholder="UPI ID * (shop@okicici)" class="w-full rounded-xl border border-[#E7ECF4] bg-[#F5F8FF] px-3 py-2.5 text-sm font-semibold" />
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1">
+              <input id="portal-su-phone" type="tel" placeholder="Call Phone (Optional)" class="w-full rounded-xl border border-[#E7ECF4] bg-[#F5F8FF] px-3.5 py-2 font-semibold" />
+              <input id="portal-su-timings" type="text" placeholder="Store Timings (Optional, e.g. 9 AM - 9 PM)" class="w-full rounded-xl border border-[#E7ECF4] bg-[#F5F8FF] px-3.5 py-2 font-semibold" />
+            </div>
+            <input id="portal-su-shop-city" type="text" placeholder="Address / City (Optional)" class="w-full rounded-xl border border-[#E7ECF4] bg-[#F5F8FF] px-3.5 py-2 font-semibold" />
+            <textarea id="portal-su-desc" rows="2" placeholder="Short Store Description (Optional, e.g. Fast colour prints, spiral binding &amp; urgent Aadhaar/Passport photos)" class="w-full rounded-xl border border-[#E7ECF4] bg-[#F5F8FF] px-3.5 py-2 font-semibold"></textarea>
+            <div class="rounded-2xl border border-[#E7ECF4] bg-[#F5F8FF] p-3 flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <span class="font-bold text-[#19243A]">Shop Photo <span class="text-[#718096] font-normal">(Optional)</span></span>
+                <div id="portal-su-photo-msg" class="text-[11px] text-[#718096]">Shown inside store locator expandable card</div>
+              </div>
+              <label class="px-3 py-1.5 rounded-full bg-white border border-[#E7ECF4] text-[#2457E6] font-bold cursor-pointer">
+                Upload Photo
+                <input id="portal-su-photo-file" type="file" accept="image/*" class="hidden" onchange="handleSignupPhotoSelect(event, 'portal-su')" />
+              </label>
             </div>
             <!-- Optional Store Geolocation / Interactive Map Pin -->
             <div class="rounded-2xl border border-[#E7ECF4] bg-[#F5F8FF] p-3 space-y-2">
@@ -475,10 +528,12 @@
           <p class="hidden sm:block text-xs sm:text-sm text-blue-100 leading-relaxed" id="hero-welcome">
             Your Smart Document Printing Service. Upload your files, choose your preferences and get your prints in minutes.
           </p>
-          <div class="hidden sm:flex flex-wrap items-center gap-3 text-xs text-blue-100/90 pt-0.5">
+          <div class="hidden sm:flex flex-wrap items-center gap-2.5 text-xs text-blue-100/90 pt-0.5">
             <span id="hero-address">Main Road, Ranchi, Jharkhand</span>
-            <span>&middot;</span>
-            <span id="hero-phone">+91 98000 12345</span>
+            <span id="hero-phone-sep" class="hidden">&middot;</span>
+            <a id="hero-phone" href="#" class="hidden underline hover:text-white font-semibold"></a>
+            <span id="hero-timings-sep" class="hidden">&middot;</span>
+            <span id="hero-timings" class="hidden px-2 py-0.5 rounded-full bg-white/15 font-semibold"></span>
           </div>
         </div>
 
@@ -958,12 +1013,152 @@
           </section>
 
           <div class="flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <h2 class="text-lg font-extrabold text-[#19243A]" id="shop-dash-title">Blaze Store &mdash; Shop Dashboard</h2>
-              <p class="text-xs text-[#718096]">Tenant-isolated operations, pricing, UPI, QR poster &amp; Blaze Print Bridge</p>
+            <div class="flex items-center gap-2.5 min-w-0">
+              <div id="shop-hdr-logo" class="h-10 w-10 rounded-xl border border-[#E7ECF4] bg-white overflow-hidden flex items-center justify-center shrink-0"></div>
+              <div class="min-w-0">
+                <div class="flex flex-wrap items-center gap-2">
+                  <h2 class="text-lg font-extrabold text-[#19243A] truncate" id="shop-dash-title">Blaze Store &mdash; Shop Dashboard</h2>
+                  <span class="px-2 py-0.5 rounded-full bg-[#2457E6]/10 text-[#2457E6] text-[10px] font-extrabold">Blaze Print Partner</span>
+                </div>
+                <p class="text-xs text-[#718096] truncate" id="shop-hdr-meta">Tenant-isolated operations, live activity, printers &amp; Blaze Print Bridge</p>
+              </div>
             </div>
             <div class="flex flex-wrap gap-1.5 text-xs font-semibold" id="shop-subnav"></div>
           </div>
+
+          <!-- DEDICATED LIVE DASHBOARD (SINGLE-SCREEN MONITOR) -->
+          <section id="shop-sec-live-dashboard" data-shop-tabs="live" class="space-y-4">
+            <!-- Top Store + Blaze Print Branding & Quick Controls -->
+            <div class="bp-hero rounded-[22px] p-4 sm:p-5 text-white shadow-lg flex flex-col md:flex-row md:items-center justify-between gap-4">
+              <div class="flex items-center gap-3 min-w-0">
+                <div id="live-shop-logo" class="h-14 w-14 rounded-2xl bg-white/95 p-1 overflow-hidden flex items-center justify-center shrink-0 shadow"></div>
+                <div class="min-w-0 space-y-1">
+                  <div class="flex flex-wrap items-center gap-2">
+                    <span class="px-2 py-0.5 rounded-full bg-[#FFC928] text-[#19243A] text-[10px] font-extrabold uppercase tracking-wider">Blaze Print Live</span>
+                    <span id="live-printer-pill" class="px-2.5 py-0.5 rounded-full bg-[#E5484D] text-white text-[10px] font-extrabold">Printer Not Connected</span>
+                    <span id="live-mode-pill" class="px-2.5 py-0.5 rounded-full bg-white/15 text-white text-[10px] font-bold">Automatic Mode</span>
+                  </div>
+                  <h3 id="live-shop-name" class="text-lg sm:text-xl font-extrabold truncate">Monty Store</h3>
+                  <div class="text-xs text-blue-100 flex flex-wrap items-center gap-2">
+                    <a id="live-shop-url" href="#" target="_blank" rel="noopener" class="underline font-bold text-white break-all">/monty-store</a>
+                    <span id="live-timings-lbl" class="hidden px-2 py-0.5 rounded-full bg-white/15 text-[11px] font-semibold"></span>
+                  </div>
+                </div>
+              </div>
+              <div class="flex flex-wrap items-center gap-2 shrink-0">
+                <button type="button" id="live-alert-toggle-btn" onclick="toggleShopAlerts()" class="px-3.5 py-2 rounded-full bg-white/15 hover:bg-white/25 text-white text-xs font-bold border border-white/20">
+                  Sound Alerts: ON
+                </button>
+                <button type="button" onclick="installDashboardWebApp()" class="bp-btn-amber px-4 py-2 text-xs font-extrabold inline-flex items-center gap-1.5">
+                  <span>Install Desktop App</span>
+                </button>
+                <button type="button" onclick="exportShopExcelReport()" class="px-4 py-2 rounded-full bg-white text-[#2457E6] hover:bg-[#F5F8FF] text-xs font-extrabold shadow-sm">
+                  Export Excel (.xls)
+                </button>
+              </div>
+            </div>
+
+            <!-- Live Alert Banner (Triggers Sound + Notification when new Upload or Print arrives) -->
+            <div id="live-alert-banner" class="hidden rounded-2xl border-2 border-[#16A36A] bg-[#ECFDF5] px-4 py-2.5 flex items-center justify-between gap-2 text-xs font-bold text-[#166534] fade-in">
+              <span id="live-alert-text">New customer print activity detected!</span>
+              <button type="button" onclick="document.getElementById('live-alert-banner').classList.add('hidden')" class="px-2.5 py-1 rounded-full bg-white border border-[#16A36A]/30 text-[11px]">Dismiss</button>
+            </div>
+
+            <!-- Row 1: Real-Time Storefront Traffic & Connected Printers -->
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-3.5">
+              <!-- Live Customers on Store URL -->
+              <div class="bp-card p-4 lg:col-span-5 space-y-2.5">
+                <div class="flex items-center justify-between">
+                  <div class="flex items-center gap-2">
+                    <span class="h-2.5 w-2.5 rounded-full bg-[#16A36A] bp-live-dot"></span>
+                    <h4 class="text-xs font-extrabold uppercase tracking-wider text-[#19243A]">Live Customer Activity</h4>
+                  </div>
+                  <span class="text-[11px] text-[#718096] font-semibold">Auto-syncs every 6s</span>
+                </div>
+                <div class="grid grid-cols-3 gap-2 text-center">
+                  <div class="rounded-xl bg-[#F5F8FF] border border-[#E7ECF4] p-2.5">
+                    <div class="text-xl font-extrabold text-[#2457E6]" id="live-cnt-viewers">0</div>
+                    <div class="text-[11px] font-bold text-[#718096]">Live on URL</div>
+                  </div>
+                  <div class="rounded-xl bg-[#FFF5CC]/60 border border-[#F59E0B]/30 p-2.5">
+                    <div class="text-xl font-extrabold text-[#B45309]" id="live-cnt-uploading">0</div>
+                    <div class="text-[11px] font-bold text-[#92400E]">Uploading</div>
+                  </div>
+                  <div class="rounded-xl bg-[#ECFDF5] border border-[#16A36A]/30 p-2.5">
+                    <div class="text-xl font-extrabold text-[#16A36A]" id="live-cnt-printing">0</div>
+                    <div class="text-[11px] font-bold text-[#166534]">Printing Now</div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Printer Status & Printer Role Map -->
+              <div class="bp-card p-4 lg:col-span-7 space-y-2.5">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                  <h4 class="text-xs font-extrabold uppercase tracking-wider text-[#19243A]">Connected Printers &amp; Routing</h4>
+                  <div class="flex items-center gap-2">
+                    <button type="button" onclick="toggleShopPrinter()" id="live-bridge-toggle" class="px-2.5 py-1 rounded-full border border-[#E7ECF4] bg-[#F5F8FF] text-[11px] font-bold text-[#19243A]">Toggle Online</button>
+                    <button type="button" onclick="setShopTab('bridge')" class="px-2.5 py-1 rounded-full bg-[#2457E6] text-white text-[11px] font-bold">Manage Bridge</button>
+                  </div>
+                </div>
+                <div id="live-printers-summary" class="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs"></div>
+              </div>
+            </div>
+
+            <!-- Row 2: Timeframe Filter (Default: Today) + Filtered Stats + Timings Quick Edit -->
+            <div class="bp-card p-4 space-y-3">
+              <div class="flex flex-wrap items-center justify-between gap-2 border-b border-[#E7ECF4] pb-2.5">
+                <div class="flex flex-wrap items-center gap-2">
+                  <h4 class="text-sm font-extrabold text-[#19243A]">Earnings &amp; Print Performance</h4>
+                  <select id="live-timeframe-select" onchange="setLiveTimeframe(this.value)" class="rounded-full border border-[#2457E6]/35 bg-[#F5F8FF] px-3 py-1 text-xs font-extrabold text-[#2457E6]">
+                    <option value="today">Today</option>
+                    <option value="yesterday">Yesterday</option>
+                    <option value="7d">Last 7 Days</option>
+                    <option value="30d">Last 30 Days</option>
+                    <option value="lifetime">Lifetime (All Time)</option>
+                  </select>
+                </div>
+                <div class="flex flex-wrap items-center gap-2 text-xs">
+                  <span class="text-[#718096] font-semibold">Store Timings:</span>
+                  <input id="live-quick-timings" type="text" placeholder="e.g. 9:00 AM - 9:00 PM" class="rounded-full border border-[#E7ECF4] bg-[#F5F8FF] px-3 py-1 text-xs font-bold w-44" />
+                  <button type="button" onclick="saveQuickTimings()" class="px-3 py-1 rounded-full bg-[#2457E6] text-white font-bold text-[11px]">Save Timings</button>
+                </div>
+              </div>
+              <div class="grid grid-cols-2 sm:grid-cols-5 gap-2.5 text-xs">
+                <div class="rounded-2xl bg-[#F5F8FF] border border-[#E7ECF4] p-3">
+                  <div class="text-[#718096] font-semibold" id="live-lbl-prints">Today's Prints</div>
+                  <div class="text-xl font-extrabold text-[#19243A]" id="live-val-prints">0</div>
+                </div>
+                <div class="rounded-2xl bg-[#F5F8FF] border border-[#E7ECF4] p-3">
+                  <div class="text-[#718096] font-semibold" id="live-lbl-rev">Today's Earnings</div>
+                  <div class="text-xl font-extrabold text-[#2457E6]" id="live-val-rev">&#8377;0</div>
+                </div>
+                <div class="rounded-2xl bg-[#ECFDF5] border border-[#16A36A]/25 p-3">
+                  <div class="text-[#166534] font-semibold">Lifetime Prints</div>
+                  <div class="text-xl font-extrabold text-[#16A36A]" id="live-val-life-prints">0</div>
+                </div>
+                <div class="rounded-2xl bg-[#FFF5CC]/60 border border-[#F59E0B]/25 p-3">
+                  <div class="text-[#92400E] font-semibold">Lifetime Earned</div>
+                  <div class="text-xl font-extrabold text-[#B45309]" id="live-val-life-rev">&#8377;0</div>
+                </div>
+                <div class="rounded-2xl bg-[#FFF5F5] border border-[#E5484D]/25 p-3 col-span-2 sm:col-span-1">
+                  <div class="text-[#991B1B] font-semibold">Failed / Preview Drops</div>
+                  <div class="text-sm font-extrabold text-[#E5484D] mt-1" id="live-val-drops">0 fail · 0 drop</div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Row 3: Live Print Queue & Persistent Invoice Records (0 Docs Stored) -->
+            <div class="bp-card p-4 space-y-3 text-xs">
+              <div class="flex flex-wrap items-center justify-between gap-2 border-b border-[#E7ECF4] pb-2.5">
+                <div>
+                  <h4 class="text-sm font-extrabold text-[#19243A]">Live Orders &amp; Persistent Invoices</h4>
+                  <p class="text-[11px] text-[#718096]">Full order timestamps, pages, copies &amp; printer logs persisted for lifetime accounting (<strong>0 customer files stored</strong>).</p>
+                </div>
+                <button type="button" onclick="exportShopExcelReport()" class="px-3 py-1.5 rounded-full bg-[#16A36A] text-white font-bold text-[11px]">Download Excel Sheet</button>
+              </div>
+              <div id="live-orders-ledger" class="space-y-2"></div>
+            </div>
+          </section>
 
           <!-- KPI Strip -->
           <div id="shop-kpi-strip" data-shop-tabs="overview,reports" class="grid grid-cols-2 sm:grid-cols-4 gap-3">
@@ -1068,10 +1263,10 @@
               </div>
             </section>
 
-            <!-- Store Branding: Custom Name, Address & Logo Upload -->
+            <!-- Store Branding: Custom Name, Address, Timings, Description & Logo/Photo Upload -->
             <section id="shop-sec-branding" data-shop-tabs="overview,qr" class="bp-card p-4 space-y-3 text-xs">
               <div class="flex items-center justify-between">
-                <h3 class="text-sm font-bold text-[#19243A]">Store Branding (Custom Name, Address &amp; Logo)</h3>
+                <h3 class="text-sm font-bold text-[#19243A]">Store Branding, Timings &amp; Public Profile</h3>
                 <span id="shop-brand-msg" class="text-[11px] font-bold text-[#16A36A]"></span>
               </div>
               <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
@@ -1082,6 +1277,18 @@
                 <label class="space-y-1 block">
                   <span class="text-[#718096] font-semibold">Store Address (Single Line)</span>
                   <input id="ed-shop-address" type="text" oninput="updateShopField('address', this.value)" class="w-full rounded-xl border border-[#E7ECF4] bg-[#F5F8FF] px-3 py-2 font-semibold" />
+                </label>
+                <label class="space-y-1 block">
+                  <span class="text-[#718096] font-semibold">Store Timings (Optional, shown on locator)</span>
+                  <input id="ed-shop-timings" type="text" placeholder="e.g. 9:00 AM - 9:00 PM (Mon-Sun)" oninput="updateShopField('timings', this.value)" class="w-full rounded-xl border border-[#E7ECF4] bg-[#F5F8FF] px-3 py-2 font-semibold" />
+                </label>
+                <label class="space-y-1 block">
+                  <span class="text-[#718096] font-semibold">Call Phone (Optional)</span>
+                  <input id="ed-shop-phone" type="tel" placeholder="Leave blank to hide phone number" oninput="updateShopField('phone', this.value)" class="w-full rounded-xl border border-[#E7ECF4] bg-[#F5F8FF] px-3 py-2 font-semibold" />
+                </label>
+                <label class="space-y-1 block sm:col-span-2">
+                  <span class="text-[#718096] font-semibold">Short Store Description (Optional)</span>
+                  <textarea id="ed-shop-desc" rows="2" placeholder="Describe your services (e.g. Colour laser prints, Aadhaar PVC, Spiral Binding, Passport Photos)" oninput="updateShopField('description', this.value)" class="w-full rounded-xl border border-[#E7ECF4] bg-[#F5F8FF] px-3 py-2 font-semibold"></textarea>
                 </label>
               </div>
               <div class="rounded-2xl border border-[#E7ECF4] bg-[#F5F8FF] p-3 space-y-2">
@@ -1102,53 +1309,101 @@
                 <div id="ed-shop-geo-msg" class="text-[11px] text-[#718096] empty:hidden"></div>
               </div>
               <div class="rounded-2xl border border-[#E7ECF4] bg-[#F5F8FF] p-3 flex flex-wrap items-center justify-between gap-3">
-                <div class="flex items-center gap-3">
-                  <div id="ed-logo-preview" class="h-12 w-12 rounded-xl border border-[#E7ECF4] bg-white flex items-center justify-center shrink-0 overflow-hidden"></div>
-                  <div class="flex flex-wrap gap-1.5">
-                    <label class="cursor-pointer rounded-full bg-[#2457E6] text-white px-3 py-1.5 font-semibold">
-                      Upload Store Logo
-                      <input type="file" accept="image/*" class="hidden" onchange="uploadShopLogo(event)" />
-                    </label>
-                    <button type="button" onclick="resetShopLogo()" class="rounded-full border border-[#E7ECF4] bg-white px-3 py-1.5 font-semibold">Default Logo</button>
+                <div class="flex flex-wrap items-center gap-3">
+                  <div class="flex items-center gap-2">
+                    <div id="ed-logo-preview" class="h-11 w-11 rounded-xl border border-[#E7ECF4] bg-white flex items-center justify-center shrink-0 overflow-hidden"></div>
+                    <div class="flex gap-1">
+                      <label class="cursor-pointer rounded-full bg-[#2457E6] text-white px-3 py-1.5 font-semibold">
+                        Logo
+                        <input type="file" accept="image/*" class="hidden" onchange="uploadShopLogo(event)" />
+                      </label>
+                      <button type="button" onclick="resetShopLogo()" class="rounded-full border border-[#E7ECF4] bg-white px-2.5 py-1.5 font-semibold">Reset</button>
+                    </div>
+                  </div>
+                  <div class="flex items-center gap-2">
+                    <div id="ed-photo-preview" class="h-11 w-14 rounded-xl border border-[#E7ECF4] bg-white flex items-center justify-center shrink-0 overflow-hidden text-[10px] text-[#718096]">No Photo</div>
+                    <div class="flex gap-1">
+                      <label class="cursor-pointer rounded-full bg-white border border-[#2457E6]/30 text-[#2457E6] px-3 py-1.5 font-semibold">
+                        Shop Photo
+                        <input type="file" accept="image/*" class="hidden" onchange="uploadShopPhoto(event)" />
+                      </label>
+                      <button type="button" onclick="resetShopPhoto()" class="rounded-full border border-[#E7ECF4] bg-white px-2.5 py-1.5 font-semibold">Clear</button>
+                    </div>
                   </div>
                 </div>
                 <button type="button" onclick="saveShopBranding()" class="bp-btn-primary px-4 text-xs font-bold">Save &amp; Sync Branding</button>
               </div>
             </section>
 
-            <!-- White/Blue/Yellow QR Code Poster & Custom URL -->
+            <!-- White/Blue/Yellow Printable Full A4 QR Code Poster & Custom URL -->
             <section id="shop-sec-qr" data-shop-tabs="overview,qr" class="bp-card p-4 space-y-3">
-              <div class="flex items-center justify-between">
-                <h3 class="text-sm font-bold text-[#19243A]">Shop Custom URL &amp; QR Poster (Scan to Print)</h3>
-                <span class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-[#FFF5CC] text-[#B45309]">Live QR Generated</span>
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <h3 class="text-sm font-bold text-[#19243A]">Printable A4 QR Counter Poster &amp; Custom URL</h3>
+                <span class="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-[#FFF5CC] text-[#B45309]">A4 Print-Ready</span>
               </div>
-              <div class="rounded-2xl border-2 border-[#2457E6]/25 bg-white p-3.5 flex flex-col sm:flex-row items-center sm:items-start gap-4 text-xs">
-                <div id="shop-qr-box" class="h-28 w-28 p-1.5 rounded-xl border border-[#E7ECF4] bg-white flex items-center justify-center shrink-0 overflow-hidden shadow-sm"></div>
-                <div class="space-y-2 min-w-0 flex-1 w-full">
-                  <div class="space-y-1">
-                    <div class="text-[11px] font-semibold text-[#718096]">Customized Storefront URL</div>
-                    <div class="flex flex-wrap items-center gap-1.5">
-                      <a id="shop-qr-url" href="#" target="_blank" rel="noopener" class="font-extrabold text-[#2457E6] underline break-all">/s/monty-store</a>
-                      <button type="button" onclick="copyShopUrl()" class="px-2.5 py-1 rounded-full bg-[#F5F8FF] border border-[#2457E6]/30 text-[#2457E6] font-bold text-[11px]">Copy URL</button>
+
+              <!-- Quick URL & Action Bar -->
+              <div class="rounded-2xl border border-[#E7ECF4] bg-[#F5F8FF] p-3 flex flex-wrap items-center justify-between gap-2 text-xs">
+                <div class="min-w-0 flex-1">
+                  <div class="text-[11px] font-semibold text-[#718096]">Customized Storefront URL</div>
+                  <div class="flex flex-wrap items-center gap-2">
+                    <a id="shop-qr-url" href="#" target="_blank" rel="noopener" class="font-extrabold text-[#2457E6] underline break-all">/monty-store</a>
+                    <button type="button" onclick="copyShopUrl()" class="px-2.5 py-1 rounded-full bg-white border border-[#2457E6]/30 text-[#2457E6] font-bold text-[11px]">Copy URL</button>
+                    <span id="shop-qr-copy-msg" class="text-[#16A36A] font-bold"></span>
+                  </div>
+                </div>
+                <div class="flex flex-wrap gap-1.5">
+                  <button type="button" onclick="printQrPoster()" class="rounded-full bg-[#FFC928] text-[#19243A] px-3.5 py-1.5 font-extrabold shadow-sm">Print A4 Poster</button>
+                  <button type="button" onclick="downloadQrSvg()" class="rounded-full bg-[#2457E6] text-white px-3.5 py-1.5 font-bold">Download A4 SVG</button>
+                  <button type="button" onclick="copyQrSvg()" class="rounded-full border border-[#2457E6]/30 bg-white text-[#2457E6] px-3 py-1.5 font-semibold">Copy QR SVG</button>
+                  <label class="cursor-pointer rounded-full border border-[#E7ECF4] bg-white px-3 py-1.5 font-semibold">
+                    Custom QR
+                    <input type="file" accept="image/*" class="hidden" onchange="uploadShopCustomQr(event)" />
+                  </label>
+                  <button type="button" onclick="resetShopQr()" class="rounded-full border border-[#E7ECF4] bg-white px-3 py-1.5 font-semibold">Reset</button>
+                </div>
+              </div>
+
+              <!-- Full Portrait A4 Printable Poster Preview -->
+              <div class="flex justify-center bg-[#F5F8FF]/70 rounded-2xl p-3 border border-[#E7ECF4]">
+                <div id="a4-qr-poster-print-area" class="w-full max-w-[380px] aspect-[210/297] bg-white rounded-2xl border-2 border-[#2457E6]/25 shadow-xl overflow-hidden flex flex-col justify-between text-center">
+                  <!-- Poster Top Header -->
+                  <div class="bp-hero px-5 py-5 text-white space-y-2">
+                    <div class="inline-flex items-center gap-1.5 px-3 py-0.5 rounded-full bg-[#FFC928] text-[#19243A] text-[10px] font-extrabold uppercase tracking-wider">
+                      Blaze Print Partner Shop
+                    </div>
+                    <div class="flex items-center justify-center gap-2.5 pt-1">
+                      <div id="poster-shop-logo" class="h-11 w-11 rounded-xl bg-white p-1 overflow-hidden flex items-center justify-center shrink-0 shadow"></div>
+                      <div class="text-left min-w-0">
+                        <div id="shop-qr-name" class="text-lg font-extrabold leading-tight truncate text-white">Monty Store</div>
+                        <div id="poster-shop-meta" class="text-[11px] text-blue-100 truncate">Smart QR Printing Partner</div>
+                      </div>
                     </div>
                   </div>
-                  <div class="text-[#718096]">Scan to Upload &amp; Print at <strong class="text-[#19243A]" id="shop-qr-name">Monty Store</strong> <span id="shop-qr-copy-msg" class="text-[#16A36A] font-bold ml-1"></span></div>
-                  <div class="flex flex-wrap gap-1.5">
-                    <button type="button" onclick="printQrPoster()" class="rounded-full bg-[#FFC928] text-[#19243A] px-3 py-1 font-bold">Print QR Poster</button>
-                    <button type="button" onclick="downloadQrSvg()" class="rounded-full bg-[#2457E6] text-white px-3 py-1 font-semibold">Download SVG</button>
-                    <button type="button" onclick="copyQrSvg()" class="rounded-full border border-[#2457E6]/30 bg-[#F5F8FF] text-[#2457E6] px-3 py-1 font-semibold">Copy QR SVG</button>
-                    <label class="cursor-pointer rounded-full border border-[#E7ECF4] bg-[#F5F8FF] px-3 py-1 font-semibold">
-                      Custom QR
-                      <input type="file" accept="image/*" class="hidden" onchange="uploadShopCustomQr(event)" />
-                    </label>
-                    <button type="button" onclick="resetShopQr()" class="rounded-full border border-[#E7ECF4] bg-[#F5F8FF] px-3 py-1 font-semibold">Reset</button>
+
+                  <!-- Poster Middle Hero: Giant Scannable QR Code -->
+                  <div class="flex-1 flex flex-col items-center justify-center px-6 py-4 space-y-3 bg-white">
+                    <div id="shop-qr-box" class="w-56 h-56 sm:w-64 sm:h-64 p-3 rounded-2xl border-4 border-[#2457E6] bg-white flex items-center justify-center shadow-md overflow-hidden"></div>
+                    <div id="poster-qr-url-label" class="text-xs font-extrabold text-[#2457E6] bg-[#F5F8FF] border border-[#2457E6]/25 px-3 py-1 rounded-full break-all">
+                      https://blazeprint.vercel.app/monty-store
+                    </div>
+                  </div>
+
+                  <!-- Poster Bottom CTA & Privacy Line -->
+                  <div class="px-5 py-4 bg-[#F5F8FF] border-t border-[#E7ECF4] space-y-1.5">
+                    <div class="text-base font-extrabold text-[#19243A] tracking-tight">SCAN QR TO UPLOAD &amp; PRINT</div>
+                    <p class="text-[11px] font-semibold text-[#4A5568]">No App Required &middot; PDFs, Aadhaar &amp; Passport Photos &middot; Instant UPI Pay</p>
+                    <div class="inline-block px-3 py-0.5 rounded-full bg-[#16A36A]/15 text-[#16A36A] text-[10px] font-extrabold">
+                      100% Private &middot; Files Auto-Delete After Printing
+                    </div>
                   </div>
                 </div>
               </div>
+
               <div class="rounded-xl bg-[#F5F8FF] border border-[#E7ECF4] p-2.5 text-[11px] text-[#4A5568] space-y-1">
                 <div class="font-bold text-[#19243A]">How to Set Up Your Store Counter:</div>
-                <div><strong>1. Print Poster:</strong> Click <em>Print QR Poster</em> or <em>Download SVG</em> above and print it in A4/A5 colour.</div>
-                <div><strong>2. Display Visibly:</strong> Place the QR standee on your billing counter, glass door, or photocopy desk so customers scan &amp; print instantly.</div>
+                <div><strong>1. Print A4 Poster:</strong> Click <em>Print A4 Poster</em> (fits A4 portrait cleanly) or <em>Download A4 SVG</em> and display in colour.</div>
+                <div><strong>2. Place Visibly:</strong> Keep it on your billing desk or glass counter so walk-in customers scan, pay via UPI, and collect prints.</div>
               </div>
             </section>
 
@@ -1482,22 +1737,34 @@
 
       <!-- Tab 1: Unified Role-Based Sign In -->
       <div id="auth-panel-signin" class="space-y-2.5">
-        <p class="text-xs text-[#718096]">Sign in with your account email and password. Your role routes you automatically to your dashboard.</p>
-        <input id="login-email" type="email" value="" placeholder="Email or Username" class="w-full rounded-xl border border-[#E7ECF4] bg-[#F5F8FF] px-3 py-2 text-xs font-semibold" />
+        <p class="text-xs text-[#718096]">Sign in with your account email or phone number and password. Your role routes you strictly to your store dashboard.</p>
+        <input id="login-email" type="text" value="" placeholder="Email, Phone Number or Username" class="w-full rounded-xl border border-[#E7ECF4] bg-[#F5F8FF] px-3 py-2 text-xs font-semibold" />
         <input id="login-pass" type="password" value="" placeholder="Password" class="w-full rounded-xl border border-[#E7ECF4] bg-[#F5F8FF] px-3 py-2 text-xs font-semibold" />
         <div id="login-err" class="hidden text-xs font-semibold text-[#E5484D]"></div>
         <button type="button" onclick="submitUnifiedLogin()" class="bp-btn-primary w-full text-xs font-bold">Sign In &rarr;</button>
       </div>
 
       <!-- Tab 2: Shop Owner Self-Registration -->
-      <div id="auth-panel-signup" class="hidden space-y-2 text-xs">
-        <p class="text-[#718096]">Register your print shop on Blaze Print to get your QR poster &amp; Print Bridge.</p>
-        <input id="su-shop-name" type="text" placeholder="Shop Name (e.g. Apex Xerox)" class="w-full rounded-xl border border-[#E7ECF4] bg-[#F5F8FF] px-3 py-2 font-semibold" />
-        <input id="su-shop-city" type="text" placeholder="Address / City" class="w-full rounded-xl border border-[#E7ECF4] bg-[#F5F8FF] px-3 py-2 font-semibold" />
-        <input id="su-email" type="email" placeholder="Owner Email (for login)" class="w-full rounded-xl border border-[#E7ECF4] bg-[#F5F8FF] px-3 py-2 font-semibold" />
+      <div id="auth-panel-signup" class="hidden space-y-2 text-xs max-h-[75vh] overflow-y-auto pr-0.5">
+        <p class="text-[#718096]">Register your print shop to get your QR poster &amp; Print Bridge. Only <strong>*</strong> fields are required.</p>
+        <input id="su-shop-name" type="text" placeholder="Store Name * (e.g. Apex Xerox)" class="w-full rounded-xl border border-[#E7ECF4] bg-[#F5F8FF] px-3 py-2 font-semibold" />
+        <input id="su-email" type="text" placeholder="Login Username * (Email OR Phone Number)" class="w-full rounded-xl border border-[#E7ECF4] bg-[#F5F8FF] px-3 py-2 font-semibold" />
         <div class="grid grid-cols-2 gap-2">
-          <input id="su-upi" type="text" placeholder="UPI ID (e.g. shop@okicici)" class="w-full rounded-xl border border-[#E7ECF4] bg-[#F5F8FF] px-3 py-2 font-semibold" />
-          <input id="su-pass" type="password" placeholder="Create Password" class="w-full rounded-xl border border-[#E7ECF4] bg-[#F5F8FF] px-3 py-2 font-semibold" />
+          <input id="su-pass" type="password" placeholder="Password *" class="w-full rounded-xl border border-[#E7ECF4] bg-[#F5F8FF] px-3 py-2 font-semibold" />
+          <input id="su-upi" type="text" placeholder="UPI ID * (shop@okicici)" class="w-full rounded-xl border border-[#E7ECF4] bg-[#F5F8FF] px-3 py-2 font-semibold" />
+        </div>
+        <div class="grid grid-cols-2 gap-2">
+          <input id="su-phone" type="tel" placeholder="Call Phone (Optional)" class="w-full rounded-xl border border-[#E7ECF4] bg-[#F5F8FF] px-3 py-1.5 font-semibold" />
+          <input id="su-timings" type="text" placeholder="Timings (Optional)" class="w-full rounded-xl border border-[#E7ECF4] bg-[#F5F8FF] px-3 py-1.5 font-semibold" />
+        </div>
+        <input id="su-shop-city" type="text" placeholder="Address / City (Optional)" class="w-full rounded-xl border border-[#E7ECF4] bg-[#F5F8FF] px-3 py-1.5 font-semibold" />
+        <input id="su-desc" type="text" placeholder="Short Description (Optional)" class="w-full rounded-xl border border-[#E7ECF4] bg-[#F5F8FF] px-3 py-1.5 font-semibold" />
+        <div class="rounded-xl border border-[#E7ECF4] bg-[#F5F8FF] px-2.5 py-1.5 flex items-center justify-between gap-2">
+          <span id="su-photo-msg" class="text-[11px] text-[#718096] truncate">Shop Photo (Optional)</span>
+          <label class="px-2.5 py-1 rounded-full bg-white border border-[#E7ECF4] text-[#2457E6] font-bold text-[10px] cursor-pointer shrink-0">
+            Upload Photo
+            <input id="su-photo-file" type="file" accept="image/*" class="hidden" onchange="handleSignupPhotoSelect(event, 'su')" />
+          </label>
         </div>
         <!-- Optional Store Location Pin -->
         <div class="rounded-xl border border-[#E7ECF4] bg-[#F5F8FF] p-2.5 space-y-1.5">
@@ -1538,7 +1805,7 @@
         <span class="bp-halo-ring absolute inset-0 rounded-full bg-[#16A36A]/25"></span>
         <span class="bp-sparkle absolute -top-1 -right-1 text-[#FFC928] text-lg font-black">&#10022;</span>
         <span class="bp-sparkle absolute bottom-0 -left-1 text-[#2457E6] text-base font-black" style="animation-delay:0.5s">&#10022;</span>
-        <div class="relative h-20 w-20 rounded-full bg-gradient-to-br from-[#16A36A] to-[#20B58A] text-white flex items-center justify-center shadow-lg">
+        <div class="bp-blaze-ring relative h-20 w-20 rounded-full bg-gradient-to-br from-[#16A36A] via-[#20B58A] to-[#2457E6] text-white flex items-center justify-center shadow-lg">
           <svg viewBox="0 0 24 24" class="bp-thumb-anim w-11 h-11" fill="currentColor" aria-label="Thumbs Up Print Completed">
             <path d="M2 10h3.5v11H2a1 1 0 0 1-1-1v-9a1 1 0 0 1 1-1zm5.5 0l3.7-6.6A1.5 1.5 0 0 1 14 4.2V9h5.6a2 2 0 0 1 1.96 2.38l-1.35 7A2 2 0 0 1 18.25 20H7.5V10z"/>
           </svg>
@@ -1631,6 +1898,27 @@
     </div>
   </div>
 
+  <!-- PRINTABLE ZERO-STORAGE ORDER INVOICE MODAL -->
+  <div id="invoice-modal" onclick="if(event.target===this) closeInvoiceModal()" class="hidden fixed inset-0 z-[80] bg-[#19243A]/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div id="invoice-print-card" class="bp-card w-full max-w-md bg-white p-5 space-y-3 text-xs fade-in">
+      <div class="flex items-center justify-between border-b border-[#E7ECF4] pb-2.5">
+        <div>
+          <div class="text-[10px] font-extrabold uppercase tracking-wider text-[#2457E6]">Blaze Print Zero-Storage Receipt</div>
+          <h3 id="inv-order-num" class="text-base font-extrabold text-[#19243A]">BLZ-2026-000101</h3>
+        </div>
+        <button type="button" onclick="closeInvoiceModal()" class="text-[#718096] font-bold px-2 py-1">X</button>
+      </div>
+      <div id="inv-body" class="space-y-2 text-[#19243A]"></div>
+      <div class="rounded-xl bg-[#ECFDF5] border border-[#16A36A]/25 px-3 py-2 text-[11px] font-semibold text-[#166534]">
+        Privacy Guarantee: 0 customer documents stored. Files were purged automatically after dispatch.
+      </div>
+      <div class="flex gap-2 pt-1">
+        <button type="button" onclick="printInvoiceModal()" class="bp-btn-primary flex-1 text-xs font-bold">Print / Save PDF Invoice</button>
+        <button type="button" onclick="closeInvoiceModal()" class="px-4 py-2 rounded-full border border-[#E7ECF4] bg-[#F5F8FF] text-xs font-bold">Close</button>
+      </div>
+    </div>
+  </div>
+
   <!-- SHOP DASHBOARD FLOATING WHATSAPP ADMIN CHAT ICON (Visible only after store login) -->
   <a id="shop-whatsapp-fab" href="https://wa.me/919742282067?text=Hey%2C%20I%20need%20some%20help" target="_blank" rel="noopener" title="Chat with Blaze Print Admin on WhatsApp" aria-label="WhatsApp Admin Support" class="hidden fixed bottom-5 right-5 z-40 flex items-center gap-2 rounded-full bg-[#25D366] text-white px-4 py-3 shadow-xl hover:brightness-105 transition-transform hover:scale-105">
     <svg viewBox="0 0 24 24" class="w-5 h-5 fill-current shrink-0" aria-hidden="true"><path d="M12.04 2C6.58 2 2.13 6.45 2.13 11.91c0 1.75.46 3.46 1.32 4.96L2.05 22l5.25-1.38c1.45.79 3.08 1.21 4.74 1.21 5.46 0 9.91-4.45 9.91-9.91 0-2.65-1.03-5.14-2.9-7.01A9.82 9.82 0 0 0 12.04 2zm5.8 14.12c-.24.68-1.42 1.3-1.97 1.38-.52.08-1.18.11-1.91-.12-.44-.14-1-.33-1.72-.64-3.03-1.31-5.01-4.37-5.16-4.57-.15-.2-1.23-1.64-1.23-3.12 0-1.48.78-2.21 1.05-2.51.28-.3.6-.38.8-.38h.58c.19 0 .44-.07.69.53.25.6.86 2.1.94 2.25.08.15.13.33.02.53-.1.2-.15.33-.3.5-.15.18-.32.4-.45.53-.15.15-.31.31-.13.61.18.3.78 1.29 1.68 2.09 1.15 1.03 2.12 1.35 2.42 1.5.3.15.48.13.66-.08.18-.2.75-.88.95-1.18.2-.3.4-.25.68-.15.28.1 1.75.83 2.05.98.3.15.5.22.58.35.07.12.07.72-.17 1.4z"/></svg>
@@ -1664,15 +1952,21 @@
 
     const state = {
       shopSlug: "monty-store",
+      sessionShopSlug: null,
       pendingUrlShopSlug: null,
       view: "home",
       role: null,
       userCoords: null,
       homeMapVisible: false,
       overrideSlug: "monty-store",
-      shopTab: "overview",
+      shopTab: "live",
       masterTab: "overview",
       orderFilter: "all",
+      liveTimeframe: "today",
+      shopAlertsEnabled: true,
+      lastAlertSig: null,
+      signupPhotos: { "portal-su": "", su: "" },
+      presence: { viewers: 0, uploading: 0, printing: 0, previewDrops: 0 },
       mobilePreviewOpen: false,
       cloudSyncStatus: "Checking...",
       auditLogs: [
@@ -1718,6 +2012,98 @@
     const STORAGE_KEY = "blazeprint_prod_sync_v1";
     let cloudPushTimer = null;
     let suppressCloudPush = false;
+    const VIEWER_ID = (() => {
+      try {
+        let id = sessionStorage.getItem("bp_viewer_id");
+        if (!id) {
+          id = "v-" + Math.random().toString(36).slice(2, 10);
+          sessionStorage.setItem("bp_viewer_id", id);
+        }
+        return id;
+      } catch {
+        return "v-" + Math.random().toString(36).slice(2, 10);
+      }
+    })();
+
+    function cleanDisplayPhone(ph) {
+      const p = String(ph || "").trim();
+      if (!p || p === "+91 90000 00000" || p === "9000000000") return "";
+      return p;
+    }
+
+    function dedupeShopsList(list) {
+      if (!Array.isArray(list)) return [];
+      const seen = new Map();
+      for (const s of list) {
+        if (!s || !s.slug) continue;
+        const k = String(s.slug).toLowerCase();
+        if (!seen.has(k)) seen.set(k, s);
+      }
+      return Array.from(seen.values());
+    }
+
+    function resizeImageToDataUrl(file, maxDim, quality) {
+      return new Promise((resolve) => {
+        if (!file) return resolve("");
+        const reader = new FileReader();
+        reader.onload = () => {
+          const img = new Image();
+          img.onload = () => {
+            const scale = Math.min(1, maxDim / Math.max(img.width, img.height));
+            const w = Math.max(1, Math.round(img.width * scale));
+            const h = Math.max(1, Math.round(img.height * scale));
+            const canvas = document.createElement("canvas");
+            canvas.width = w;
+            canvas.height = h;
+            const ctx = canvas.getContext("2d");
+            ctx.drawImage(img, 0, 0, w, h);
+            resolve(canvas.toDataURL("image/jpeg", quality || 0.72));
+          };
+          img.onerror = () => resolve("");
+          img.src = String(reader.result || "");
+        };
+        reader.onerror = () => resolve("");
+        reader.readAsDataURL(file);
+      });
+    }
+
+    async function handleSignupPhotoSelect(e, prefix) {
+      const f = e.target.files?.[0];
+      if (!f) return;
+      const msgEl = document.getElementById(`${prefix}-photo-msg`);
+      if (msgEl) msgEl.textContent = "Processing photo...";
+      const url = await resizeImageToDataUrl(f, 480, 0.72);
+      state.signupPhotos[prefix] = url;
+      if (msgEl) msgEl.textContent = url ? `Photo ready: ${f.name}` : "Could not process photo";
+    }
+
+    async function reportStorePresence(stage, opts) {
+      if (state.view !== "customer" && !opts?.force) return;
+      const shop = getShop();
+      if (!shop || !shop.slug) return;
+      try {
+        await fetch("/api/presence", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            shopSlug: shop.slug,
+            viewerId: VIEWER_ID,
+            stage: stage || (state.docs.length > 0 ? "uploading" : "viewing"),
+            fileCount: state.docs.length
+          })
+        });
+      } catch {}
+    }
+
+    window.addEventListener("pagehide", () => {
+      if (state.view === "customer" && navigator.sendBeacon) {
+        const shop = getShop();
+        if (shop?.slug) {
+          const blob = new Blob([JSON.stringify({ shopSlug: shop.slug, viewerId: VIEWER_ID, stage: "leave" })], { type: "application/json" });
+          navigator.sendBeacon("/api/presence", blob);
+        }
+      }
+    });
 
     function addAuditLog(actor, detail) {
       if (!Array.isArray(state.auditLogs)) state.auditLogs = [];
@@ -1798,10 +2184,13 @@
           auditLogs: state.auditLogs,
           session: {
             shopSlug: state.shopSlug,
+            sessionShopSlug: state.sessionShopSlug,
             role: state.role,
             overrideSlug: state.overrideSlug,
             shopTab: state.shopTab,
-            masterTab: state.masterTab
+            masterTab: state.masterTab,
+            liveTimeframe: state.liveTimeframe,
+            shopAlertsEnabled: state.shopAlertsEnabled
           }
         }));
       } catch {}
@@ -1816,7 +2205,7 @@
         if (!raw) return;
         const parsed = JSON.parse(raw);
         if (Array.isArray(parsed.shops) && parsed.shops.length) {
-          SHOPS.splice(0, SHOPS.length, ...parsed.shops);
+          SHOPS.splice(0, SHOPS.length, ...dedupeShopsList(parsed.shops));
         }
         if (parsed.platform) Object.assign(state.platform, parsed.platform);
         if (Array.isArray(parsed.pendingShops)) state.pendingShops = parsed.pendingShops;
@@ -1824,9 +2213,13 @@
         if (Array.isArray(parsed.transactions)) state.transactions = parsed.transactions;
         if (Array.isArray(parsed.auditLogs)) state.auditLogs = parsed.auditLogs;
         if (parsed.session) {
-          if (parsed.session.shopSlug && SHOPS.some(s => s.slug === parsed.session.shopSlug)) {
+          if (parsed.session.role === "shop" && parsed.session.sessionShopSlug && SHOPS.some(s => s.slug === parsed.session.sessionShopSlug)) {
+            state.sessionShopSlug = parsed.session.sessionShopSlug;
+          }
+          const route = extractUrlRouteInfo();
+          if (!route.shopSlug && parsed.session.shopSlug && SHOPS.some(s => s.slug === parsed.session.shopSlug)) {
             state.shopSlug = parsed.session.shopSlug;
-          } else {
+          } else if (!SHOPS.some(s => s.slug === state.shopSlug)) {
             state.shopSlug = SHOPS[0].slug;
           }
           if (parsed.session.overrideSlug && SHOPS.some(s => s.slug === parsed.session.overrideSlug)) {
@@ -1836,6 +2229,8 @@
           }
           if (parsed.session.shopTab) state.shopTab = parsed.session.shopTab;
           if (parsed.session.masterTab) state.masterTab = parsed.session.masterTab;
+          if (parsed.session.liveTimeframe) state.liveTimeframe = parsed.session.liveTimeframe;
+          if (typeof parsed.session.shopAlertsEnabled === "boolean") state.shopAlertsEnabled = parsed.session.shopAlertsEnabled;
         }
       } catch {}
     }
@@ -1889,14 +2284,21 @@
         if (!res.ok || !data.ok) return false;
         if (data.role && (data.role === "master" || data.role === "shop")) {
           state.role = data.role;
-          if (data.sessionShopSlug) state.shopSlug = data.sessionShopSlug;
+          if (data.role === "shop" && data.sessionShopSlug) {
+            state.sessionShopSlug = data.sessionShopSlug;
+          } else if (data.role === "master") {
+            state.sessionShopSlug = null;
+          }
+        } else {
+          state.role = null;
+          state.sessionShopSlug = null;
         }
         const cloud = data.state;
         if (!cloud) return false;
         suppressCloudPush = true;
         try {
           if (Array.isArray(cloud.shops) && cloud.shops.length) {
-            SHOPS.splice(0, SHOPS.length, ...cloud.shops);
+            SHOPS.splice(0, SHOPS.length, ...dedupeShopsList(cloud.shops));
           }
           if (cloud.platform) Object.assign(state.platform, cloud.platform);
           if (Array.isArray(cloud.pendingShops)) state.pendingShops = cloud.pendingShops;
@@ -1920,14 +2322,23 @@
               switchView("login");
             }
           } else if (routeInfo.view === "admin" || routeInfo.view === "shop" || routeInfo.view === "master") {
-            if (state.role === "master") switchView("master");
-            else if (state.role === "shop") switchView("shop");
-            else switchView("login");
+            if (state.role === "master") {
+              switchView("master");
+            } else if (state.role === "shop" && state.sessionShopSlug && SHOPS.some(s => s.slug === state.sessionShopSlug)) {
+              state.shopSlug = state.sessionShopSlug;
+              switchView("shop");
+            } else {
+              switchView("login");
+            }
           } else if (routeInfo.view === "signup") {
             switchView("login");
             switchPortalAuthTab("signup");
           } else {
-            if (!SHOPS.some(s => s.slug === state.shopSlug)) state.shopSlug = SHOPS[0].slug;
+            if (state.view === "shop" && state.role === "shop" && state.sessionShopSlug) {
+              state.shopSlug = state.sessionShopSlug;
+            } else if (!SHOPS.some(s => s.slug === state.shopSlug)) {
+              state.shopSlug = SHOPS[0].slug;
+            }
           }
           if (!SHOPS.some(s => s.slug === state.overrideSlug)) {
             state.overrideSlug = SHOPS[0].slug;
@@ -2226,6 +2637,7 @@
         state.activeDocId = doc.id;
       }
       renderAll();
+      if (state.docs.length) reportStorePresence("uploading");
     }
 
     function addDemoDocument() {
@@ -2456,32 +2868,37 @@
       try {
         unlockAudio();
         if (!audioCtx) return;
-        const notes = [523.25, 659.25, 783.99, 1046.5];
+        const notes = [523.25, 659.25, 783.99, 1046.5, 1318.51];
         const now = audioCtx.currentTime;
         notes.forEach((freq, i) => {
           const osc = audioCtx.createOscillator();
           const gain = audioCtx.createGain();
-          osc.type = i === notes.length - 1 ? "triangle" : "sine";
-          osc.frequency.setValueAtTime(freq, now + i * 0.085);
-          gain.gain.setValueAtTime(0.001, now + i * 0.085);
-          gain.gain.exponentialRampToValueAtTime(0.16, now + i * 0.085 + 0.02);
-          gain.gain.exponentialRampToValueAtTime(0.0001, now + i * 0.085 + 0.42);
+          osc.type = i >= notes.length - 2 ? "triangle" : "sine";
+          osc.frequency.setValueAtTime(freq, now + i * 0.08);
+          gain.gain.setValueAtTime(0.001, now + i * 0.08);
+          gain.gain.exponentialRampToValueAtTime(0.18, now + i * 0.08 + 0.02);
+          gain.gain.exponentialRampToValueAtTime(0.0001, now + i * 0.08 + 0.52);
           osc.connect(gain);
           gain.connect(audioCtx.destination);
-          osc.start(now + i * 0.085);
-          osc.stop(now + i * 0.085 + 0.45);
+          osc.start(now + i * 0.08);
+          osc.stop(now + i * 0.08 + 0.55);
         });
       } catch {}
     }
 
     function toggleMobilePreview(forceState) {
+      const wasOpen = state.mobilePreviewOpen;
       const next = typeof forceState === "boolean" ? forceState : !state.mobilePreviewOpen;
       state.mobilePreviewOpen = next;
       const modal = document.getElementById("live-preview-modal");
       if (modal) {
         modal.classList.toggle("hidden", !next);
       }
-      if (next) renderPreviewCanvas();
+      if (next) {
+        renderPreviewCanvas();
+      } else if (wasOpen && state.docs.length > 0 && state.view === "customer") {
+        reportStorePresence("preview_drop");
+      }
     }
 
     function goToPdfPage(pageNum) {
@@ -2579,23 +2996,30 @@
         document.getElementById("track-timeline").innerHTML = `<span class="font-bold text-[#E5484D]">Payment blocked: ${shop.name} printer / Blaze Print Bridge is currently offline.</span>`;
         return;
       }
-      const { total } = calcOrder();
+      const { total, lines } = calcOrder();
+      const totalPagesCount = (lines || []).reduce((sum, l) => sum + Number(l.pages || 1), 0) || Math.max(1, state.docs.length);
+      const totalCopiesCount = state.docs.reduce((sum, d) => sum + Math.max(1, Number(d.copies || 1)), 0) || 1;
       const hasPassport = state.docs.some(d => d.isPassportPhoto);
       const isPassportPaused = hasPassport && shop.passportPrintMode === "manual";
       let isAuto = !isPassportPaused && shop.printMode === "automatic";
       let num = `BLZ-2026-000${101 + state.orders.length}`;
       const hasColor = state.docs.some(d => d.color === "color" && !d.isPassportPhoto);
+      const printType = hasPassport ? "Passport Photo" : (hasColor ? "A4 Colour" : "A4 B&W");
       const routes = shop.printerRoutes || {};
       const targetPrinter = hasPassport
         ? (routes.passport || "Photo Printer")
         : (hasColor ? (routes.color || "Colour Printer") : (routes.bw || "B&W Printer"));
       const filesSummary = state.docs.map(d => d.isPassportPhoto ? `${d.name} (${d.paperType || "Premium Glossy"})` : d.name).join(", ");
       const upiAppUsed = state.pendingUpiApp || null;
+      reportStorePresence("printing");
 
       let order = {
         number: num, shopSlug: shop.slug,
         files: filesSummary,
-        total, isPassportPhoto: hasPassport, targetPrinter,
+        total, isPassportPhoto: hasPassport,
+        pagesCount: totalPagesCount, copiesCount: totalCopiesCount, printType,
+        targetPrinter,
+        createdAt: new Date().toISOString(),
         status: isPassportPaused ? "Paused (Manual Action)" : (isAuto ? "Queued -> Printing" : "Awaiting Shop Approval")
       };
       let tx = {
@@ -2612,7 +3036,7 @@
         const res = await fetch("/api/orders", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
+            body: JSON.stringify({
             action: "create",
             shopSlug: shop.slug,
             method,
@@ -2622,7 +3046,10 @@
             isPassportPhoto: hasPassport,
             targetPrinter,
             hasColor,
-            sheetCount: Math.max(1, state.docs.length),
+            pagesCount: totalPagesCount,
+            copiesCount: totalCopiesCount,
+            printType,
+            sheetCount: Math.max(1, totalPagesCount),
             couponCode: state.appliedCoupon?.code || undefined
           })
         });
@@ -3107,6 +3534,10 @@
       }
       grid.innerHTML = enriched.map(({ shop: s, hasCoords, distKm }) => {
         const paused = isShopPaused(s);
+        const phone = cleanDisplayPhone(s.phone);
+        const timings = String(s.timings || "").trim();
+        const desc = String(s.description || "").trim();
+        const hasExtra = Boolean(phone || timings || desc || s.photoUrl || s.address);
         const distText = distKm !== null
           ? (distKm < 1 ? `${Math.round(distKm * 1000)} m away` : `${distKm.toFixed(1)} km away`)
           : (hasCoords ? "Location Pinned" : "Walk-In / QR Store");
@@ -3131,16 +3562,34 @@
                 </span>
               </div>
               <div class="flex flex-wrap items-center justify-between gap-1.5 text-[11px]">
-                <span class="px-2.5 py-0.5 rounded-full bg-[#F5F8FF] border border-[#E7ECF4] font-bold text-[#2457E6]">${distText}</span>
+                <div class="flex flex-wrap items-center gap-1.5">
+                  <span class="px-2.5 py-0.5 rounded-full bg-[#F5F8FF] border border-[#E7ECF4] font-bold text-[#2457E6]">${distText}</span>
+                  ${timings ? `<span class="px-2 py-0.5 rounded-full bg-[#ECFDF5] text-[#166534] font-semibold">${escapeXml(timings)}</span>` : ""}
+                </div>
                 <span class="text-[#718096] font-semibold">From &#8377;${s.rates?.a4Bw ?? 1}/pg</span>
               </div>
+              ${hasExtra ? `
+              <details class="rounded-xl border border-[#E7ECF4] bg-[#F5F8FF]/70 px-3 py-2 text-[11px]">
+                <summary class="font-bold text-[#2457E6] cursor-pointer list-none flex items-center justify-between">
+                  <span>Store Details, Timings &amp; Info</span>
+                  <span class="text-xs">&#9662;</span>
+                </summary>
+                <div class="mt-2 pt-2 border-t border-[#E7ECF4] space-y-1.5 text-[#4A5568]">
+                  ${s.photoUrl ? `<img src="${s.photoUrl}" alt="${escapeXml(s.name)}" class="w-full h-28 object-cover rounded-lg border border-[#E7ECF4]" />` : ""}
+                  ${desc ? `<p class="leading-relaxed">${escapeXml(desc)}</p>` : ""}
+                  ${timings ? `<div><strong>Timings:</strong> ${escapeXml(timings)}</div>` : ""}
+                  ${s.address ? `<div><strong>Address:</strong> ${escapeXml(s.address)}</div>` : ""}
+                  ${phone ? `<div><strong>Call:</strong> <a href="tel:${escapeXml(phone.replace(/[^+\d]/g, ''))}" class="text-[#2457E6] font-bold underline">${escapeXml(phone)}</a></div>` : ""}
+                </div>
+              </details>` : ""}
             </div>
             <div class="flex items-center gap-2 pt-2 border-t border-[#E7ECF4]">
               <a href="/${escapeXml(s.slug)}" onclick="event.preventDefault(); switchShopAndPreview('${escapeXml(s.slug)}')" class="bp-btn-primary flex-1 text-xs font-bold flex items-center justify-center px-3">
                 Print Here &rarr;
               </a>
+              ${phone ? `<a href="tel:${escapeXml(phone.replace(/[^+\d]/g, ''))}" title="Call ${escapeXml(s.name)}" class="px-3 py-2.5 rounded-full border border-[#16A36A]/35 bg-[#ECFDF5] text-xs font-bold text-[#166534] shrink-0">Call</a>` : ""}
               <a href="${mapsHref}" target="_blank" rel="noopener" class="px-3 py-2.5 rounded-full border border-[#E7ECF4] bg-[#F5F8FF] text-xs font-bold text-[#19243A] hover:border-[#2457E6] shrink-0">
-                Directions
+                Map
               </a>
             </div>
           </div>
@@ -3171,8 +3620,24 @@
 
       document.getElementById("hero-shop-name").textContent = shop.name;
       document.getElementById("hero-welcome").textContent = shop.welcome;
-      document.getElementById("hero-address").textContent = shop.address;
-      document.getElementById("hero-phone").textContent = shop.phone;
+      document.getElementById("hero-address").textContent = shop.address || shop.city || "";
+      const heroPhone = cleanDisplayPhone(shop.phone);
+      const hpEl = document.getElementById("hero-phone");
+      const hpSep = document.getElementById("hero-phone-sep");
+      if (hpEl && hpSep) {
+        hpEl.textContent = heroPhone;
+        hpEl.href = heroPhone ? ("tel:" + heroPhone.replace(/[^+\d]/g, "")) : "#";
+        hpEl.classList.toggle("hidden", !heroPhone);
+        hpSep.classList.toggle("hidden", !heroPhone);
+      }
+      const htEl = document.getElementById("hero-timings");
+      const htSep = document.getElementById("hero-timings-sep");
+      if (htEl && htSep) {
+        const tm = String(shop.timings || "").trim();
+        htEl.textContent = tm;
+        htEl.classList.toggle("hidden", !tm);
+        htSep.classList.toggle("hidden", !tm);
+      }
       const blocked = isShopPaused(shop) || !shop.printerOnline;
       document.getElementById("hero-status").textContent = isShopPaused(shop)
         ? (shop.daysLeft <= 0 ? "Service Paused · Subscription Expired" : "Shop Temporarily Suspended")
@@ -3288,18 +3753,22 @@
 
     async function submitShopSignup() {
       const name = document.getElementById("su-shop-name").value.trim();
-      const city = document.getElementById("su-shop-city").value.trim() || "Ranchi, India";
+      const city = document.getElementById("su-shop-city")?.value.trim() || "";
       const email = document.getElementById("su-email").value.trim();
       const upiId = document.getElementById("su-upi").value.trim();
-      const pass = document.getElementById("su-pass").value || "BlazeShop#2026";
+      const pass = document.getElementById("su-pass").value;
+      const phone = document.getElementById("su-phone")?.value.trim() || "";
+      const timings = document.getElementById("su-timings")?.value.trim() || "";
+      const description = document.getElementById("su-desc")?.value.trim() || "";
+      const photoUrl = state.signupPhotos["su"] || "";
       const latRaw = document.getElementById("su-lat")?.value;
       const lngRaw = document.getElementById("su-lng")?.value;
       const lat = latRaw !== undefined && latRaw !== "" && Number.isFinite(Number(latRaw)) ? Number(latRaw) : null;
       const lng = lngRaw !== undefined && lngRaw !== "" && Number.isFinite(Number(lngRaw)) ? Number(lngRaw) : null;
       const msgEl = document.getElementById("signup-msg");
-      if (!name || !email) {
+      if (!name || !email || !pass || !upiId) {
         msgEl.className = "rounded-xl p-2 font-semibold bg-[#E5484D]/15 text-[#E5484D]";
-        msgEl.textContent = "Please enter Shop Name and Owner Email.";
+        msgEl.textContent = "Required: Store Name, Login Email/Phone, Password, and UPI ID.";
         msgEl.classList.remove("hidden");
         return;
       }
@@ -3308,7 +3777,7 @@
         const res = await fetch("/api/shops/signup", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ name, city, address: city, lat, lng, email, upiId, pass })
+          body: JSON.stringify({ name, city, address: city, phone, timings, description, photoUrl, lat, lng, email, upiId, pass })
         });
         const data = await res.json().catch(() => ({}));
         if (!res.ok || !data.ok) {
@@ -3324,18 +3793,17 @@
           ? `Auto-Approved! Custom Store URL: <a href="${url}" class="underline font-bold">${url}</a>`
           : `Submitted! "${escapeXml(name)}" is awaiting Master Admin approval. Assigned URL: <strong>${url}</strong>`;
         msgEl.classList.remove("hidden");
-        document.getElementById("su-shop-name").value = "";
-        document.getElementById("su-shop-city").value = "";
-        document.getElementById("su-email").value = "";
-        document.getElementById("su-upi").value = "";
-        document.getElementById("su-pass").value = "";
-        if (document.getElementById("su-lat")) document.getElementById("su-lat").value = "";
-        if (document.getElementById("su-lng")) document.getElementById("su-lng").value = "";
+        ["su-shop-name","su-shop-city","su-email","su-upi","su-pass","su-phone","su-timings","su-desc","su-lat","su-lng"].forEach(id => {
+          const el = document.getElementById(id); if (el) el.value = "";
+        });
+        state.signupPhotos["su"] = "";
+        const phMsg = document.getElementById("su-photo-msg");
+        if (phMsg) phMsg.textContent = "Shop Photo (Optional)";
         return;
       } catch {}
 
       const slug = toShopSlug(name) || ("shop-" + Date.now());
-      const entry = { id: "pend-" + Math.random().toString(36).slice(2, 6), name, slug, city, lat, lng, email, pass, upiId: upiId || `${slug}@okicici`, status: "Pending Approval" };
+      const entry = { id: "pend-" + Math.random().toString(36).slice(2, 6), name, slug, city, phone, timings, description, photoUrl, lat, lng, email, pass, upiId, status: "Pending Approval" };
       if (state.platform.autoApproveShops) {
         activateNewShopRecord(entry);
         state.shopSlug = slug;
@@ -3356,9 +3824,11 @@
       const pairingCode = entry.pairingCode || ("BLZ-" + Math.floor(1000 + Math.random() * 9000));
       SHOPS.push({
         id: String(Math.floor(Math.random() * 9000 + 1000)),
-        slug: entry.slug, name: entry.name, address: entry.city || "Ranchi, India",
+        slug: entry.slug, name: entry.name, address: entry.city || "",
         city: entry.city || "", lat: typeof entry.lat === "number" ? entry.lat : null, lng: typeof entry.lng === "number" ? entry.lng : null,
-        phone: entry.phone || "+91 90000 00000", welcome: `Welcome to ${entry.name}! Upload documents and print via QR.`,
+        phone: cleanDisplayPhone(entry.phone), timings: entry.timings || "",
+        description: entry.description || "", photoUrl: entry.photoUrl || "",
+        welcome: `Welcome to ${entry.name}! Upload documents and print via QR.`,
         status: "active", printerOnline: false, printMode: "automatic", passportPrintMode: "manual",
         passportPaperType: "Premium Glossy", passportCustomPaper: "",
         detectedPrinters: [],
@@ -3407,37 +3877,45 @@
     }
 
     async function submitPortalLogin() {
-      const email = document.getElementById("portal-login-email").value;
+      const email = document.getElementById("portal-login-email").value.trim();
       const pass = document.getElementById("portal-login-pass").value;
       const err = document.getElementById("portal-login-err");
       const res = await authenticateWithServer(email, pass);
       if (res && res.role) {
         err.classList.add("hidden");
         state.role = res.role;
+        state.sessionShopSlug = res.role === "shop" ? (res.shopSlug || null) : null;
         if (res.shopSlug) state.shopSlug = res.shopSlug;
+        state.shopTab = "live";
+        state.lastAlertSig = null;
         await pullStateFromServer();
+        if (res.role === "shop" && res.shopSlug) state.shopSlug = res.shopSlug;
         signInAs(res.role);
         renderAll(true);
         return;
       }
       err.classList.remove("hidden");
-      err.textContent = res?.error || "Invalid email/username or password.";
+      err.textContent = res?.error || "Invalid email/phone or password.";
     }
 
     async function submitPortalSignup() {
       const name = document.getElementById("portal-su-shop-name").value.trim();
-      const city = document.getElementById("portal-su-shop-city").value.trim() || "Ranchi, India";
+      const city = document.getElementById("portal-su-shop-city")?.value.trim() || "";
       const email = document.getElementById("portal-su-email").value.trim();
       const upiId = document.getElementById("portal-su-upi").value.trim();
-      const pass = document.getElementById("portal-su-pass").value || "BlazeShop#2026";
+      const pass = document.getElementById("portal-su-pass").value;
+      const phone = document.getElementById("portal-su-phone")?.value.trim() || "";
+      const timings = document.getElementById("portal-su-timings")?.value.trim() || "";
+      const description = document.getElementById("portal-su-desc")?.value.trim() || "";
+      const photoUrl = state.signupPhotos["portal-su"] || "";
       const latRaw = document.getElementById("portal-su-lat")?.value;
       const lngRaw = document.getElementById("portal-su-lng")?.value;
       const lat = latRaw !== undefined && latRaw !== "" && Number.isFinite(Number(latRaw)) ? Number(latRaw) : null;
       const lng = lngRaw !== undefined && lngRaw !== "" && Number.isFinite(Number(lngRaw)) ? Number(lngRaw) : null;
       const msgEl = document.getElementById("portal-signup-msg");
-      if (!name || !email) {
+      if (!name || !email || !pass || !upiId) {
         msgEl.className = "rounded-xl p-2.5 font-semibold bg-[#E5484D]/15 text-[#E5484D]";
-        msgEl.textContent = "Please enter Shop Name and Owner Email.";
+        msgEl.textContent = "Required: Store Name, Login Email/Phone, Password, and UPI ID.";
         msgEl.classList.remove("hidden");
         return;
       }
@@ -3445,7 +3923,7 @@
         const res = await fetch("/api/shops/signup", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ name, city, address: city, lat, lng, email, upiId, pass })
+          body: JSON.stringify({ name, city, address: city, phone, timings, description, photoUrl, lat, lng, email, upiId, pass })
         });
         const data = await res.json().catch(() => ({}));
         if (!res.ok || !data.ok) {
@@ -3458,9 +3936,13 @@
         const url = getShopCustomUrl({ slug: data.slug });
         msgEl.className = "rounded-xl p-2.5 font-semibold " + (data.approved ? "bg-[#16A36A]/15 text-[#16A36A]" : "bg-[#FFF5CC] text-[#B45309]");
         msgEl.innerHTML = data.approved
-          ? `Auto-Approved! Custom URL: <a href="${url}" class="underline font-bold">${url}</a> · Pairing Code: <strong>${data.pairingCode}</strong>`
+          ? `Auto-Approved! Custom URL: <a href="${url}" class="underline font-bold">${url}</a> &middot; Pairing Code: <strong>${data.pairingCode}</strong>`
           : `Submitted! "${escapeXml(name)}" is awaiting Master Admin approval. Assigned URL once approved: <strong>${url}</strong>`;
         msgEl.classList.remove("hidden");
+        ["portal-su-shop-name","portal-su-shop-city","portal-su-email","portal-su-upi","portal-su-pass","portal-su-phone","portal-su-timings","portal-su-desc","portal-su-lat","portal-su-lng"].forEach(id => {
+          const el = document.getElementById(id); if (el) el.value = "";
+        });
+        state.signupPhotos["portal-su"] = "";
       } catch {
         msgEl.className = "rounded-xl p-2.5 font-semibold bg-[#E5484D]/15 text-[#E5484D]";
         msgEl.textContent = "Network error submitting signup.";
@@ -3469,21 +3951,25 @@
     }
 
     async function submitUnifiedLogin() {
-      const email = document.getElementById("login-email").value;
+      const email = document.getElementById("login-email").value.trim();
       const pass = document.getElementById("login-pass").value;
       const err = document.getElementById("login-err");
       const res = await authenticateWithServer(email, pass);
       if (res && res.role) {
         err.classList.add("hidden");
         state.role = res.role;
+        state.sessionShopSlug = res.role === "shop" ? (res.shopSlug || null) : null;
         if (res.shopSlug) state.shopSlug = res.shopSlug;
+        state.shopTab = "live";
+        state.lastAlertSig = null;
         await pullStateFromServer();
+        if (res.role === "shop" && res.shopSlug) state.shopSlug = res.shopSlug;
         signInAs(res.role);
         renderAll(true);
         return;
       }
       err.classList.remove("hidden");
-      err.textContent = res?.error || "Invalid email/username or password.";
+      err.textContent = res?.error || "Invalid email/phone or password.";
     }
 
     function signInAs(role) {
@@ -3508,8 +3994,11 @@
 
     function openAdminPortal() {
       try { window.history.pushState({}, "", "/admin"); } catch {}
-      if (state.role === "shop" || state.role === "master") {
-        switchView(state.role);
+      if (state.role === "master") {
+        switchView("master");
+      } else if (state.role === "shop" && state.sessionShopSlug) {
+        state.shopSlug = state.sessionShopSlug;
+        switchView("shop");
       } else {
         switchView("login");
       }
@@ -3525,6 +4014,11 @@
 
     async function signOutToLogin() {
       state.role = null;
+      state.sessionShopSlug = null;
+      state.lastAlertSig = null;
+      ["portal-login-email","portal-login-pass","login-email","login-pass"].forEach(id => {
+        const el = document.getElementById(id); if (el) el.value = "";
+      });
       try { await fetch("/api/auth/login", { method: "DELETE" }); } catch {}
       try { window.history.pushState({}, "", "/admin"); } catch {}
       switchView("login");
@@ -3566,7 +4060,11 @@
       if (manifestLink) {
         manifestLink.setAttribute(
           "href",
-          v === "customer" ? `/api/manifest?slug=${encodeURIComponent(getShop().slug)}` : "/manifest.webmanifest"
+          v === "shop"
+            ? `/api/manifest?slug=${encodeURIComponent(getShop().slug)}&mode=dashboard`
+            : v === "customer"
+            ? `/api/manifest?slug=${encodeURIComponent(getShop().slug)}`
+            : "/manifest.webmanifest"
         );
       }
       if (dashHdrBtn) dashHdrBtn.classList.toggle("hidden", v === "home" || !isLoggedAdmin || (v === "shop" || v === "master"));
@@ -3574,7 +4072,14 @@
       if (signOutBtn) signOutBtn.classList.toggle("hidden", v !== "shop" && v !== "master");
       if (loginIconBtn) loginIconBtn.classList.toggle("hidden", v === "home" || v === "login" || v === "shop" || v === "master");
       if (v === "home") renderHomePage();
-      if (v === "shop") renderShopDashboard();
+      if (v === "customer") reportStorePresence();
+      if (v === "shop") {
+        if (state.role === "shop" && state.sessionShopSlug && SHOPS.some(s => s.slug === state.sessionShopSlug)) {
+          state.shopSlug = state.sessionShopSlug;
+        }
+        renderShopDashboard();
+        fetchShopPresence();
+      }
       if (v === "master") renderMasterCenter();
     }
 
@@ -3608,13 +4113,19 @@
       const shop = getShop();
       const nameEl = document.getElementById("ed-shop-name");
       const addrEl = document.getElementById("ed-shop-address");
+      const tmEl = document.getElementById("ed-shop-timings");
+      const phEl = document.getElementById("ed-shop-phone");
+      const descEl = document.getElementById("ed-shop-desc");
       const latEl = document.getElementById("ed-shop-lat");
       const lngEl = document.getElementById("ed-shop-lng");
       if (nameEl && nameEl.value.trim()) shop.name = nameEl.value.trim();
-      if (addrEl && addrEl.value.trim()) shop.address = addrEl.value.trim();
+      if (addrEl) shop.address = addrEl.value.trim();
+      if (tmEl) shop.timings = tmEl.value.trim();
+      if (phEl) shop.phone = phEl.value.trim();
+      if (descEl) shop.description = descEl.value.trim();
       if (latEl && latEl.value !== "" && Number.isFinite(Number(latEl.value))) shop.lat = Number(latEl.value);
       if (lngEl && lngEl.value !== "" && Number.isFinite(Number(lngEl.value))) shop.lng = Number(lngEl.value);
-      addAuditLog("Shop Admin", `Updated branding for ${shop.name} (/${shop.slug}).`);
+      addAuditLog("Shop Admin", `Updated branding & profile for ${shop.name} (/${shop.slug}).`);
       renderAll(true);
       persistState(true);
       const msgEl = document.getElementById("shop-brand-msg");
@@ -3622,6 +4133,27 @@
       const ok = await pushStateToServer();
       if (msgEl) msgEl.textContent = ok ? "Saved & synced to Supabase!" : "Saved locally (Supabase offline).";
     }
+
+    async function saveQuickTimings() {
+      const shop = getShop();
+      const el = document.getElementById("live-quick-timings");
+      if (!el) return;
+      shop.timings = el.value.trim();
+      renderAll(true);
+      persistState(true);
+      await pushStateToServer();
+    }
+
+    async function uploadShopPhoto(e) {
+      const f = e.target.files?.[0];
+      if (!f) return;
+      const url = await resizeImageToDataUrl(f, 480, 0.72);
+      if (url) {
+        getShop().photoUrl = url;
+        renderAll();
+      }
+    }
+    function resetShopPhoto() { getShop().photoUrl = ""; renderAll(); }
 
     function saveShopPricing() {
       const r = getShop().rates;
@@ -3686,7 +4218,11 @@ if (Get-Command Get-Printer -ErrorAction SilentlyContinue) { Get-Printer | Selec
     }
 
     function printQrPoster() {
+      document.body.classList.add("printing-qr-poster");
+      const cleanup = () => document.body.classList.remove("printing-qr-poster");
+      window.addEventListener("afterprint", cleanup, { once: true });
       window.print();
+      setTimeout(cleanup, 1200);
     }
 
     function downloadQrSvg(targetSlug) {
@@ -3699,24 +4235,28 @@ if (Get-Command Get-Printer -ErrorAction SilentlyContinue) { Get-Printer | Selec
           qr.addData(customUrl);
           qr.make();
           const count = qr.getModuleCount();
-          const scale = 176 / (count + 4);
-          const off = 72 + 2 * scale;
+          const boxSz = 340;
+          const scale = boxSz / (count + 4);
+          const off = (595 - boxSz) / 2 + 2 * scale;
+          const topOff = 230 + 2 * scale;
           let rects = "";
           for (let r = 0; r < count; r++) {
             for (let c = 0; c < count; c++) {
               if (qr.isDark(r, c)) {
-                rects += `<rect x="${(off + c * scale).toFixed(2)}" y="${(122 + 2 * scale + r * scale).toFixed(2)}" width="${scale.toFixed(2)}" height="${scale.toFixed(2)}" fill="#19243A"/>`;
+                rects += `<rect x="${(off + c * scale).toFixed(2)}" y="${(topOff + r * scale).toFixed(2)}" width="${scale.toFixed(2)}" height="${scale.toFixed(2)}" fill="#19243A"/>`;
               }
             }
           }
           innerQrSvg = rects;
         } catch {}
       }
-      const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 420" width="320" height="420"><rect width="320" height="420" rx="24" fill="#FFFFFF" stroke="#2457E6" stroke-width="6"/><rect width="320" height="84" rx="20" fill="#2457E6"/><text x="160" y="42" text-anchor="middle" fill="#FFFFFF" font-family="sans-serif" font-size="22" font-weight="bold">${escapeXml(shop.name)}</text><text x="160" y="66" text-anchor="middle" fill="#FFC928" font-family="sans-serif" font-size="13" font-weight="bold">SCAN TO UPLOAD &amp; PRINT</text><rect x="60" y="110" width="200" height="200" rx="16" fill="#FFFFFF" stroke="#E7ECF4" stroke-width="3"/>${innerQrSvg || `<text x="160" y="215" text-anchor="middle" fill="#19243A" font-family="sans-serif" font-size="14" font-weight="bold">${escapeXml(customUrl)}</text>`}<text x="160" y="338" text-anchor="middle" fill="#2457E6" font-family="sans-serif" font-size="11" font-weight="bold">${escapeXml(customUrl)}</text><text x="160" y="364" text-anchor="middle" fill="#19243A" font-family="sans-serif" font-size="12" font-weight="bold">Zero Login &middot; Instant Print &amp; Auto-Delete</text><text x="160" y="390" text-anchor="middle" fill="#718096" font-family="sans-serif" font-size="11">Powered by Blaze Print</text></svg>`;
+      const phoneStr = cleanDisplayPhone(shop.phone);
+      const subLine = [shop.timings || "", phoneStr].filter(Boolean).join(" · ") || (shop.address || "Zero-Storage Smart QR Printing");
+      const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 595 842" width="595" height="842"><rect width="595" height="842" fill="#FFFFFF"/><rect width="595" height="175" fill="#183B9A"/><rect x="197" y="24" width="201" height="26" rx="13" fill="#FFC928"/><text x="297.5" y="41" text-anchor="middle" fill="#19243A" font-family="sans-serif" font-size="12" font-weight="bold">BLAZE PRINT PARTNER SHOP</text><text x="297.5" y="96" text-anchor="middle" fill="#FFFFFF" font-family="sans-serif" font-size="32" font-weight="bold">${escapeXml(shop.name)}</text><text x="297.5" y="132" text-anchor="middle" fill="#DBEAFE" font-family="sans-serif" font-size="15">${escapeXml(subLine)}</text><rect x="108" y="210" width="379" height="380" rx="28" fill="#FFFFFF" stroke="#2457E6" stroke-width="8"/>${innerQrSvg || `<text x="297.5" y="405" text-anchor="middle" fill="#19243A" font-family="sans-serif" font-size="18" font-weight="bold">${escapeXml(customUrl)}</text>`}<rect x="97" y="616" width="401" height="36" rx="18" fill="#F5F8FF" stroke="#2457E6" stroke-width="2"/><text x="297.5" y="639" text-anchor="middle" fill="#2457E6" font-family="sans-serif" font-size="15" font-weight="bold">${escapeXml(customUrl)}</text><text x="297.5" y="704" text-anchor="middle" fill="#19243A" font-family="sans-serif" font-size="26" font-weight="bold">SCAN QR TO UPLOAD &amp; PRINT</text><text x="297.5" y="740" text-anchor="middle" fill="#4A5568" font-family="sans-serif" font-size="16">No App Required · PDFs, Aadhaar &amp; Passport Photos · UPI Pay</text><rect x="122" y="766" width="351" height="32" rx="16" fill="#ECFDF5"/><text x="297.5" y="787" text-anchor="middle" fill="#16A36A" font-family="sans-serif" font-size="13" font-weight="bold">100% Private · Zero Files Stored · Auto-Deletes After Printing</text></svg>`;
       const blob = new Blob([svg], { type: "image/svg+xml;charset=utf-8" });
       const a = document.createElement("a");
       a.href = URL.createObjectURL(blob);
-      a.download = `${shop.slug}-qr-poster.svg`;
+      a.download = `${shop.slug}-a4-qr-poster.svg`;
       a.click();
     }
 
@@ -3744,9 +4284,19 @@ if (Get-Command Get-Printer -ErrorAction SilentlyContinue) { Get-Printer | Selec
 
     function exportShopCsvReport() {
       const shop = getShop();
-      const rows = [["Order Number", "Files", "Total INR", "Target Printer", "Status"]];
+      const rows = [["Order Number", "Timestamp", "Files", "Print Type", "Pages", "Copies", "Total INR", "Target Printer", "Status"]];
       state.orders.filter(o => o.shopSlug === shop.slug).forEach(o => {
-        rows.push([o.number, o.files, String(o.total), o.targetPrinter || "", o.status]);
+        rows.push([
+          o.number,
+          o.createdAt || "",
+          o.files,
+          o.printType || (o.isPassportPhoto ? "Passport Photo" : "Document"),
+          String(o.pagesCount || 1),
+          String(o.copiesCount || 1),
+          String(o.total),
+          o.targetPrinter || "",
+          o.status
+        ]);
       });
       const csv = rows.map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(",")).join("\n");
       const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
@@ -3754,6 +4304,297 @@ if (Get-Command Get-Printer -ErrorAction SilentlyContinue) { Get-Printer | Selec
       a.href = URL.createObjectURL(blob);
       a.download = `${shop.slug}-orders-report.csv`;
       a.click();
+    }
+
+    function exportShopExcelReport() {
+      const shop = getShop();
+      const shopOrders = state.orders.filter(o => o.shopSlug === shop.slug);
+      const rowsHtml = shopOrders.map(o => {
+        const dt = o.createdAt ? new Date(o.createdAt).toLocaleString() : "-";
+        return `<tr><td>${escapeXml(o.number)}</td><td>${escapeXml(dt)}</td><td>${escapeXml(o.files)}</td><td>${escapeXml(o.printType || (o.isPassportPhoto ? "Passport Photo" : "Document"))}</td><td>${o.pagesCount || 1}</td><td>${o.copiesCount || 1}</td><td>${escapeXml(o.targetPrinter || "Default")}</td><td>${o.total}</td><td>${escapeXml(o.status)}</td></tr>`;
+      }).join("");
+      const xlsHtml = `<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel"><head><meta charset="UTF-8"/></head><body><h3>${escapeXml(shop.name)} — Blaze Print Zero-Storage Ledger</h3><p>0 customer documents stored.</p><table border="1"><thead><tr><th>Order #</th><th>Date &amp; Time</th><th>Summary</th><th>Print Type</th><th>Pages</th><th>Copies</th><th>Printer</th><th>Amount (INR)</th><th>Status</th></tr></thead><tbody>${rowsHtml}</tbody></table></body></html>`;
+      const blob = new Blob([xlsHtml], { type: "application/vnd.ms-excel;charset=utf-8" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = `${shop.slug}-blaze-print-ledger.xls`;
+      a.click();
+    }
+
+    function openInvoiceModal(orderNum) {
+      const shop = getShop();
+      const o = state.orders.find(x => x.number === orderNum && x.shopSlug === shop.slug);
+      if (!o) return;
+      const numEl = document.getElementById("inv-order-num");
+      const bodyEl = document.getElementById("inv-body");
+      if (numEl) numEl.textContent = o.number;
+      const dt = o.createdAt ? new Date(o.createdAt).toLocaleString() : "Recorded";
+      if (bodyEl) {
+        bodyEl.innerHTML = `
+          <div class="flex justify-between"><span class="text-[#718096]">Store</span><strong>${escapeXml(shop.name)}</strong></div>
+          <div class="flex justify-between"><span class="text-[#718096]">Date &amp; Time</span><strong>${escapeXml(dt)}</strong></div>
+          <div class="flex justify-between"><span class="text-[#718096]">Items / Docs</span><strong class="text-right max-w-[200px] truncate">${escapeXml(o.files)}</strong></div>
+          <div class="flex justify-between"><span class="text-[#718096]">Print Type</span><strong>${escapeXml(o.printType || (o.isPassportPhoto ? "Passport Photo" : "Document"))}</strong></div>
+          <div class="flex justify-between"><span class="text-[#718096]">Pages / Copies</span><strong>${o.pagesCount || 1} pg &middot; ${o.copiesCount || 1} copy</strong></div>
+          <div class="flex justify-between"><span class="text-[#718096]">Printer Assigned</span><strong>${escapeXml(o.targetPrinter || "Default Printer")}</strong></div>
+          <div class="flex justify-between"><span class="text-[#718096]">Status</span><strong class="text-[#16A36A]">${escapeXml(o.status)}</strong></div>
+          <div class="flex justify-between border-t border-[#E7ECF4] pt-2 text-sm"><span class="font-bold">Amount Paid</span><strong class="text-[#2457E6]">&#8377;${o.total}</strong></div>
+        `;
+      }
+      document.getElementById("invoice-modal")?.classList.remove("hidden");
+    }
+    function closeInvoiceModal() {
+      document.getElementById("invoice-modal")?.classList.add("hidden");
+    }
+    function printInvoiceModal() {
+      document.body.classList.add("printing-invoice");
+      const cleanup = () => document.body.classList.remove("printing-invoice");
+      window.addEventListener("afterprint", cleanup, { once: true });
+      window.print();
+      setTimeout(cleanup, 1200);
+    }
+
+    function setLiveTimeframe(tf) {
+      state.liveTimeframe = tf || "today";
+      renderShopDashboard();
+      persistState(true);
+    }
+
+    function filterOrdersByTimeframe(orders, tf) {
+      const now = new Date();
+      const startToday = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+      const dayMs = 86400000;
+      return orders.filter(o => {
+        if (tf === "lifetime") return true;
+        const ts = o.createdAt ? Date.parse(o.createdAt) : startToday;
+        if (Number.isNaN(ts)) return tf === "today";
+        if (tf === "today") return ts >= startToday;
+        if (tf === "yesterday") return ts >= startToday - dayMs && ts < startToday;
+        if (tf === "7d") return ts >= startToday - 7 * dayMs;
+        if (tf === "30d") return ts >= startToday - 30 * dayMs;
+        return true;
+      });
+    }
+
+    async function toggleShopAlerts() {
+      state.shopAlertsEnabled = !state.shopAlertsEnabled;
+      if (state.shopAlertsEnabled && "Notification" in window && Notification.permission === "default") {
+        try { await Notification.requestPermission(); } catch {}
+      }
+      if (state.shopAlertsEnabled) playNewJobAlertSound();
+      renderShopDashboard();
+      persistState(true);
+    }
+
+    function playNewJobAlertSound() {
+      if (!state.shopAlertsEnabled) return;
+      try {
+        unlockAudio();
+        if (!audioCtx) return;
+        const now = audioCtx.currentTime;
+        [784, 1046.5].forEach((freq, idx) => {
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          osc.type = "sine";
+          osc.frequency.setValueAtTime(freq, now + idx * 0.12);
+          gain.gain.setValueAtTime(0.001, now + idx * 0.12);
+          gain.gain.exponentialRampToValueAtTime(0.16, now + idx * 0.12 + 0.02);
+          gain.gain.exponentialRampToValueAtTime(0.0001, now + idx * 0.12 + 0.3);
+          osc.connect(gain);
+          gain.connect(audioCtx.destination);
+          osc.start(now + idx * 0.12);
+          osc.stop(now + idx * 0.12 + 0.32);
+        });
+      } catch {}
+    }
+
+    function triggerShopBrowserNotification(title, body) {
+      if (!state.shopAlertsEnabled) return;
+      const banner = document.getElementById("live-alert-banner");
+      const textEl = document.getElementById("live-alert-text");
+      if (banner && textEl) {
+        textEl.textContent = `${title}: ${body}`;
+        banner.classList.remove("hidden");
+      }
+      playNewJobAlertSound();
+      if ("Notification" in window && Notification.permission === "granted") {
+        try { new Notification(title, { body, icon: "/icon.svg" }); } catch {}
+      }
+    }
+
+    async function fetchShopPresence() {
+      if (state.role !== "shop") return;
+      const shop = getShop();
+      if (!shop?.slug) return;
+      try {
+        const res = await fetch(`/api/presence?shopSlug=${encodeURIComponent(shop.slug)}&t=${Date.now()}`, { cache: "no-store" });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || !data.ok) return;
+        const prev = state.presence || { viewers: 0, uploading: 0, printing: 0 };
+        state.presence = {
+          viewers: Number(data.viewers || 0),
+          uploading: Number(data.uploading || 0),
+          printing: Number(data.printing || 0),
+          previewDrops: Number(data.previewDrops || shop.previewDrops || 0)
+        };
+        if (state.presence.uploading > prev.uploading) {
+          triggerShopBrowserNotification(shop.name, "Customer is uploading a document right now!");
+        }
+        const shopOrders = state.orders.filter(o => o.shopSlug === shop.slug);
+        const topNum = shopOrders[0]?.number || "";
+        const sig = `${shopOrders.length}:${topNum}`;
+        if (state.lastAlertSig !== null && state.lastAlertSig !== sig && shopOrders.length > 0) {
+          triggerShopBrowserNotification(`New Print Order ${shopOrders[0].number}`, `${shopOrders[0].files} · ₹${shopOrders[0].total}`);
+        }
+        state.lastAlertSig = sig;
+        if (state.view === "shop") renderLiveDashboardPanel(shop, shopOrders);
+      } catch {}
+    }
+
+    async function installDashboardWebApp() {
+      const shop = getShop();
+      const manifestLink = document.getElementById("pwa-manifest-link");
+      if (manifestLink) {
+        manifestLink.setAttribute("href", `/api/manifest?slug=${encodeURIComponent(shop.slug)}&mode=dashboard`);
+      }
+      const titleEl = document.getElementById("install-app-title");
+      const subEl = document.getElementById("install-app-sub");
+      const statusEl = document.getElementById("install-app-status");
+      if (titleEl) titleEl.textContent = `Install ${shop.name} Desktop App`;
+      if (subEl) subEl.textContent = "Runs Live Dashboard in a dedicated desktop/phone app window";
+      if (statusEl) {
+        statusEl.innerHTML = `
+          <div><strong>Chrome / Edge (Windows &amp; Mac):</strong> Click the <strong>Install App</strong> icon in the address bar (or Menu &rarr; Cast, save &amp; share &rarr; Install page as app).</div>
+          <div><strong>Phone:</strong> Tap Browser Menu &rarr; <strong>Add to Home screen</strong> for instant access to <strong>${escapeXml(shop.name)}</strong> Live Dashboard.</div>
+        `;
+      }
+      if (deferredInstallPrompt) {
+        try {
+          deferredInstallPrompt.prompt();
+          const choice = await deferredInstallPrompt.userChoice;
+          deferredInstallPrompt = null;
+          if (choice && choice.outcome === "accepted") return;
+        } catch {}
+      }
+      document.getElementById("install-app-modal")?.classList.remove("hidden");
+    }
+
+    function renderLiveDashboardPanel(shop, shopOrdersAll) {
+      const customUrl = getShopCustomUrl(shop);
+      const logoEl = document.getElementById("live-shop-logo");
+      if (logoEl) {
+        logoEl.innerHTML = shop.customLogoUrl
+          ? `<img src="${shop.customLogoUrl}" alt="${escapeXml(shop.name)}" class="h-full w-full object-cover rounded-xl" />`
+          : defaultBrandSvg();
+      }
+      const nameEl = document.getElementById("live-shop-name");
+      if (nameEl) nameEl.textContent = shop.name;
+      const urlEl = document.getElementById("live-shop-url");
+      if (urlEl) { urlEl.textContent = customUrl; urlEl.href = customUrl; }
+      const tmLbl = document.getElementById("live-timings-lbl");
+      if (tmLbl) {
+        const tm = String(shop.timings || "").trim();
+        tmLbl.textContent = tm ? `Hours: ${tm}` : "";
+        tmLbl.classList.toggle("hidden", !tm);
+      }
+      const quickTm = document.getElementById("live-quick-timings");
+      if (quickTm && document.activeElement !== quickTm) quickTm.value = shop.timings || "";
+      const pPill = document.getElementById("live-printer-pill");
+      if (pPill) {
+        pPill.className = "px-2.5 py-0.5 rounded-full text-[10px] font-extrabold " + (shop.printerOnline ? "bg-[#16A36A] text-white" : "bg-[#E5484D] text-white");
+        pPill.textContent = shop.printerOnline ? "Printer Connected (Online)" : "Printer Not Connected";
+      }
+      const mPill = document.getElementById("live-mode-pill");
+      if (mPill) {
+        mPill.textContent = shop.daysLeft <= 0 ? "Paused (Expired)" : (shop.printMode === "automatic" ? "Auto-Print Mode" : "Approval Mode");
+      }
+      const alertBtn = document.getElementById("live-alert-toggle-btn");
+      if (alertBtn) alertBtn.textContent = state.shopAlertsEnabled ? "Sound Alerts: ON" : "Sound Alerts: OFF";
+
+      const p = state.presence || { viewers: 0, uploading: 0, printing: 0, previewDrops: 0 };
+      const cV = document.getElementById("live-cnt-viewers");
+      const cU = document.getElementById("live-cnt-uploading");
+      const cP = document.getElementById("live-cnt-printing");
+      if (cV) cV.textContent = String(p.viewers || 0);
+      if (cU) cU.textContent = String(p.uploading || 0);
+      if (cP) cP.textContent = String(p.printing || 0);
+
+      const prnSum = document.getElementById("live-printers-summary");
+      if (prnSum) {
+        const routes = shop.printerRoutes || {};
+        const det = shop.detectedPrinters || [];
+        const fallback = det[0] || "Not Configured";
+        prnSum.innerHTML = [
+          ["B&amp;W Printer", routes.bw || fallback],
+          ["Colour Printer", routes.color || fallback],
+          ["Passport Photo", routes.passport || fallback]
+        ].map(([role, name]) => `
+          <div class="rounded-xl border border-[#E7ECF4] bg-[#F5F8FF] p-2.5">
+            <div class="text-[10px] font-bold text-[#718096] uppercase">${role}</div>
+            <div class="font-extrabold text-[#19243A] truncate mt-0.5">${escapeXml(name)}</div>
+          </div>
+        `).join("");
+      }
+
+      const tf = state.liveTimeframe || "today";
+      const tfSel = document.getElementById("live-timeframe-select");
+      if (tfSel) tfSel.value = tf;
+      const filtered = filterOrdersByTimeframe(shopOrdersAll, tf);
+      const tfRev = filtered.reduce((s, o) => s + Number(o.total || 0), 0);
+      const lifePrints = shopOrdersAll.length;
+      const lifeRev = shopOrdersAll.length
+        ? Math.max(Number(shop.revenueInr || 0), shopOrdersAll.reduce((s, o) => s + Number(o.total || 0), 0))
+        : Number(shop.revenueInr || 0);
+      const failCount = state.transactions.filter(t => t.shopSlug === shop.slug && String(t.status || "").includes("Failed")).length;
+      const dropsCount = Number(shop.previewDrops || p.previewDrops || 0);
+
+      const tfTitles = { today: "Today's", yesterday: "Yesterday's", "7d": "7-Day", "30d": "30-Day", lifetime: "Lifetime" };
+      const lblP = document.getElementById("live-lbl-prints");
+      const lblR = document.getElementById("live-lbl-rev");
+      if (lblP) lblP.textContent = `${tfTitles[tf] || "Today's"} Prints`;
+      if (lblR) lblR.textContent = `${tfTitles[tf] || "Today's"} Earnings`;
+      const valP = document.getElementById("live-val-prints");
+      const valR = document.getElementById("live-val-rev");
+      const valLP = document.getElementById("live-val-life-prints");
+      const valLR = document.getElementById("live-val-life-rev");
+      const valDr = document.getElementById("live-val-drops");
+      if (valP) valP.textContent = String(filtered.length);
+      if (valR) valR.innerHTML = `&#8377;${tfRev.toLocaleString("en-IN")}`;
+      if (valLP) valLP.textContent = String(lifePrints);
+      if (valLR) valLR.innerHTML = `&#8377;${lifeRev.toLocaleString("en-IN")}`;
+      if (valDr) valDr.textContent = `${failCount} fail · ${dropsCount} drop`;
+
+      const ledgerEl = document.getElementById("live-orders-ledger");
+      if (ledgerEl) {
+        const displayRows = filtered.length ? filtered : shopOrdersAll;
+        ledgerEl.innerHTML = displayRows.length
+          ? displayRows.map(o => {
+              const dt = o.createdAt ? new Date(o.createdAt).toLocaleString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" }) : "Today";
+              const typeBadge = o.printType || (o.isPassportPhoto ? "Passport Photo" : "Document");
+              return `
+                <div class="rounded-xl border border-[#E7ECF4] bg-[#F5F8FF] p-3 flex flex-wrap items-center justify-between gap-2">
+                  <div class="min-w-0 space-y-0.5">
+                    <div class="flex flex-wrap items-center gap-1.5">
+                      <strong class="text-[#19243A]">${escapeXml(o.number)}</strong>
+                      <span class="px-2 py-0.5 rounded-full bg-white border border-[#E7ECF4] text-[10px] font-bold text-[#2457E6]">${escapeXml(typeBadge)}</span>
+                      <span class="text-[11px] text-[#718096]">${escapeXml(dt)}</span>
+                    </div>
+                    <div class="text-[#4A5568] truncate">
+                      ${escapeXml(o.files)} &middot; ${o.pagesCount || 1} pg &middot; ${o.copiesCount || 1}x &middot;
+                      <strong class="text-[#19243A]">&#8377;${o.total}</strong> &rarr;
+                      <span class="text-[#2457E6] font-semibold">${escapeXml(o.targetPrinter || "Default Printer")}</span>
+                    </div>
+                  </div>
+                  <div class="flex flex-wrap items-center gap-1.5 shrink-0">
+                    <span class="font-bold text-[11px] ${String(o.status).includes("Stopped") || String(o.status).includes("Paused") ? "text-[#B45309]" : o.status === "Completed" ? "text-[#16A36A]" : "text-[#2457E6]"}">${escapeXml(o.status)}</span>
+                    <button type="button" onclick="openInvoiceModal('${escapeXml(o.number)}')" class="px-2.5 py-1 rounded-lg bg-white border border-[#E7ECF4] text-[#19243A] font-bold text-[11px]">Invoice</button>
+                    <button type="button" onclick="triggerOrderAction('${escapeXml(o.number)}','print')" class="px-2.5 py-1 rounded-lg bg-[#2457E6] text-white font-bold text-[11px]">Print</button>
+                    <button type="button" onclick="triggerOrderAction('${escapeXml(o.number)}','stop')" class="px-2 py-1 rounded-lg bg-[#E5484D]/15 text-[#E5484D] font-bold text-[11px]">Stop</button>
+                  </div>
+                </div>`;
+            }).join("")
+          : `<div class="rounded-xl border border-[#E7ECF4] bg-[#F5F8FF] p-4 text-center text-[#718096]">No print orders in this period yet. Walk-in QR scans at <strong>${escapeXml(customUrl)}</strong> will appear here live!</div>`;
+      }
     }
 
     function savePrinterRoute(kind, printerName) {
@@ -3841,10 +4682,11 @@ if (Get-Command Get-Printer -ErrorAction SilentlyContinue) { Get-Printer | Selec
 
     function renderShopDashboard() {
       const shop = getShop();
-      const activeTab = state.shopTab || "overview";
+      const activeTab = state.shopTab || "live";
 
       // Update Sidebar & Mobile Subnav Active States
       const shopTabsMeta = [
+        ["live", "Live Dashboard"],
         ["overview", "Overview"],
         ["orders", "Orders"],
         ["pricing", "Pricing"],
@@ -3853,6 +4695,12 @@ if (Get-Command Get-Printer -ErrorAction SilentlyContinue) { Get-Printer | Selec
         ["bridge", "Bridge"],
         ["reports", "Reports"]
       ];
+      const hdrLogo = document.getElementById("shop-hdr-logo");
+      if (hdrLogo) {
+        hdrLogo.innerHTML = shop.customLogoUrl
+          ? `<img src="${shop.customLogoUrl}" alt="${escapeXml(shop.name)}" class="h-full w-full object-cover" />`
+          : defaultBrandSvg();
+      }
       const subnav = document.getElementById("shop-subnav");
       if (subnav) {
         subnav.innerHTML = shopTabsMeta.map(([k, lbl]) =>
@@ -3961,7 +4809,10 @@ if (Get-Command Get-Printer -ErrorAction SilentlyContinue) { Get-Printer | Selec
       setIfIdle("ed-pp-custom-paper", shop.passportCustomPaper || "");
       setIfIdle("ed-upi-id", shop.upiId);
       setIfIdle("ed-shop-name", shop.name);
-      setIfIdle("ed-shop-address", shop.address);
+      setIfIdle("ed-shop-address", shop.address || "");
+      setIfIdle("ed-shop-timings", shop.timings || "");
+      setIfIdle("ed-shop-phone", cleanDisplayPhone(shop.phone));
+      setIfIdle("ed-shop-desc", shop.description || "");
       setIfIdle("ed-shop-lat", typeof shop.lat === "number" ? shop.lat : "");
       setIfIdle("ed-shop-lng", typeof shop.lng === "number" ? shop.lng : "");
       setIfIdle("ed-shop-user", shop.adminEmail);
@@ -3973,9 +4824,28 @@ if (Get-Command Get-Printer -ErrorAction SilentlyContinue) { Get-Printer | Selec
 
       const customUrl = getShopCustomUrl(shop);
       document.getElementById("shop-qr-name").textContent = shop.name;
+      const posterLogo = document.getElementById("poster-shop-logo");
+      if (posterLogo) {
+        posterLogo.innerHTML = shop.customLogoUrl
+          ? `<img src="${shop.customLogoUrl}" class="h-full w-full object-cover rounded-lg" />`
+          : defaultBrandSvg();
+      }
+      const posterMeta = document.getElementById("poster-shop-meta");
+      if (posterMeta) {
+        const metaParts = [shop.timings || "", cleanDisplayPhone(shop.phone), shop.address || ""].filter(Boolean);
+        posterMeta.textContent = metaParts.join(" · ") || "Smart QR Printing Partner";
+      }
+      const posterUrlLbl = document.getElementById("poster-qr-url-label");
+      if (posterUrlLbl) posterUrlLbl.textContent = customUrl;
       document.getElementById("ed-logo-preview").innerHTML = shop.customLogoUrl
         ? `<img src="${shop.customLogoUrl}" class="h-full w-full object-cover" />`
         : defaultBrandSvg();
+      const edPhotoPrev = document.getElementById("ed-photo-preview");
+      if (edPhotoPrev) {
+        edPhotoPrev.innerHTML = shop.photoUrl
+          ? `<img src="${shop.photoUrl}" class="h-full w-full object-cover" />`
+          : "No Photo";
+      }
       const qrUrlEl = document.getElementById("shop-qr-url");
       if (qrUrlEl) {
         qrUrlEl.textContent = customUrl;
@@ -3983,7 +4853,8 @@ if (Get-Command Get-Printer -ErrorAction SilentlyContinue) { Get-Printer | Selec
       }
       document.getElementById("shop-qr-box").innerHTML = shop.customQrUrl
         ? `<img src="${shop.customQrUrl}" class="h-full w-full object-contain" />`
-        : buildRealQrSvgString(customUrl, 100);
+        : buildRealQrSvgString(customUrl, 232);
+      renderLiveDashboardPanel(shop, shopOrdersAll);
       const printers = shop.detectedPrinters || [];
       const routes = shop.printerRoutes || { bw: "", color: "", passport: "" };
       const mkOpts = (sel) => printers.length
@@ -4281,7 +5152,6 @@ if (Get-Command Get-Printer -ErrorAction SilentlyContinue) { Get-Printer | Selec
     function switchShopAndPreview(slug) {
       if (!SHOPS.some(s => s.slug === slug)) return;
       state.shopSlug = slug;
-      state.role = null;
       try { window.history.pushState({}, "", "/" + slug); } catch {}
       switchView("customer");
       renderAll(true);
@@ -4683,12 +5553,16 @@ if (Get-Command Get-Printer -ErrorAction SilentlyContinue) { Get-Printer | Selec
     renderAll(true);
     pullStateFromServer();
 
-    // Real-time multi-device sync polling for live store locator & printer online state
+    // Real-time multi-device sync, live storefront presence, and new-job alert polling
     setInterval(() => {
-      if (!document.hidden && (state.view === "home" || state.view === "customer" || state.view === "shop")) {
+      if (state.view === "shop" && state.role === "shop") {
         pullStateFromServer();
+        fetchShopPresence();
+      } else if (!document.hidden && (state.view === "home" || state.view === "customer")) {
+        pullStateFromServer();
+        if (state.view === "customer") reportStorePresence();
       }
-    }, 12000);
+    }, 6000);
 
     window.addEventListener("popstate", () => {
       const r = extractUrlRouteInfo();

@@ -21,6 +21,9 @@ export async function POST(req: Request) {
       targetPrinter?: string;
       hasColor?: boolean;
       sheetCount?: number;
+      pagesCount?: number;
+      copiesCount?: number;
+      printType?: string;
       couponCode?: string;
       docs?: DocumentPrintSpec[];
     };
@@ -104,13 +107,21 @@ export async function POST(req: Request) {
       const isAuto = !isPassportPaused && shop.printMode === "automatic";
       const orderNum = `BLZ-2026-000${101 + current.orders.length}`;
       const routes = shop.printerRoutes || { bw: "", color: "", passport: "" };
+      const detected = shop.detectedPrinters || [];
+      const routeFallback = hasPassport
+        ? routes.passport || routes.color || routes.bw || detected[0] || "Photo Printer"
+        : body.hasColor
+        ? routes.color || routes.bw || detected[0] || "Colour Printer"
+        : routes.bw || routes.color || detected[0] || "B&W Printer";
+
+      const requestedPrinter = (body.targetPrinter || "").trim();
+      const allowedPrinters = [routes.bw, routes.color, routes.passport, ...detected]
+        .map((p) => (p || "").trim())
+        .filter(Boolean);
       const targetPrinter =
-        body.targetPrinter ||
-        (hasPassport
-          ? routes.passport || "Photo Printer"
-          : body.hasColor
-          ? routes.color || "Colour Printer"
-          : routes.bw || "B&W Printer");
+        requestedPrinter && allowedPrinters.includes(requestedPrinter)
+          ? requestedPrinter
+          : routeFallback;
 
       const status = isPassportPaused
         ? "Paused (Manual Action)"
@@ -118,12 +129,21 @@ export async function POST(req: Request) {
         ? "Queued -> Printing"
         : "Awaiting Shop Approval";
 
+      const pagesCount = Math.max(1, Number(body.pagesCount || body.sheetCount || 1));
+      const copiesCount = Math.max(1, Number(body.copiesCount || 1));
+      const printType =
+        (body.printType || "").trim() ||
+        (hasPassport ? "Passport Photo" : body.hasColor ? "A4 Colour" : "A4 B&W");
+
       const orderRecord = {
         number: orderNum,
         shopSlug: shop.slug,
         files: body.filesSummary || "Document Print",
         total,
         isPassportPhoto: hasPassport,
+        pagesCount,
+        copiesCount,
+        printType,
         targetPrinter,
         status,
         createdAt: new Date().toISOString(),

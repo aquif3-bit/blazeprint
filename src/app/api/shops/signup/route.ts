@@ -3,6 +3,8 @@ import { ensureDatabaseSchema, getDbPool } from "@/lib/db";
 import {
   generatePairingCode,
   getSeedPlatformState,
+  looksLikePhone,
+  normalizePhoneDigits,
   normalizePlatformState,
   RESERVED_SLUGS,
   toSafeSlug,
@@ -29,18 +31,28 @@ export async function POST(req: Request) {
       lat?: number | string | null;
       lng?: number | string | null;
       email?: string;
+      username?: string;
       upiId?: string;
       phone?: string;
+      timings?: string;
+      description?: string;
+      photoUrl?: string | null;
       pass?: string;
     };
 
     const name = (body.name || "").trim();
-    const email = (body.email || "").trim().toLowerCase();
-    const address = (body.address || body.city || "").trim() || "India";
-    const city = (body.city || address.split(",")[0] || "").trim();
+    const rawLogin = (body.username || body.email || "").trim();
     const upiId = (body.upiId || "").trim();
-    const phone = (body.phone || "").trim() || "+91 90000 00000";
-    const pass = (body.pass || "").trim() || "BlazeShop#2026";
+    const pass = (body.pass || "").trim();
+    const optionalPhone = (body.phone || "").trim();
+    const timings = (body.timings || "").trim();
+    const description = (body.description || "").trim();
+    const photoUrl =
+      typeof body.photoUrl === "string" && body.photoUrl.startsWith("data:image/")
+        ? body.photoUrl.slice(0, 350_000)
+        : null;
+    const address = (body.address || body.city || "").trim();
+    const city = (body.city || address.split(",")[0] || "").trim();
 
     const parsedLat =
       body.lat !== undefined && body.lat !== null && body.lat !== "" ? Number(body.lat) : null;
@@ -49,12 +61,20 @@ export async function POST(req: Request) {
     const lat = parsedLat !== null && Number.isFinite(parsedLat) && parsedLat >= -90 && parsedLat <= 90 ? parsedLat : null;
     const lng = parsedLng !== null && Number.isFinite(parsedLng) && parsedLng >= -180 && parsedLng <= 180 ? parsedLng : null;
 
-    if (!name || !email || !email.includes("@")) {
+    if (!name || !rawLogin || !pass || !upiId) {
       return NextResponse.json(
-        { ok: false, error: "Valid Shop Name and Owner Email are required." },
+        { ok: false, error: "Store Name, Login Username (email or phone), Password, and UPI ID are required." },
         { status: 400 }
       );
     }
+
+    const isPhoneLogin = looksLikePhone(rawLogin);
+    const loginEmail = rawLogin.toLowerCase();
+    const loginPhoneDigits = isPhoneLogin
+      ? normalizePhoneDigits(rawLogin)
+      : optionalPhone
+      ? normalizePhoneDigits(optionalPhone)
+      : "";
 
     await ensureDatabaseSchema(pool);
     const existingRes = await pool.query(
@@ -64,14 +84,23 @@ export async function POST(req: Request) {
       ? normalizePlatformState(existingRes.rows[0].data)
       : getSeedPlatformState();
 
-    const duplicateEmail =
-      current.shops.some((s) => s.adminEmail.toLowerCase() === email) ||
-      current.pendingShops.some((p) => String(p.email || "").toLowerCase() === email) ||
-      current.platform.masterEmail.toLowerCase() === email;
+    const duplicateAccount =
+      current.platform.masterEmail.toLowerCase() === loginEmail ||
+      current.shops.some(
+        (s) =>
+          (s.adminEmail && s.adminEmail.toLowerCase() === loginEmail) ||
+          (loginPhoneDigits && normalizePhoneDigits(s.loginPhone || s.phone) === loginPhoneDigits)
+      ) ||
+      current.pendingShops.some(
+        (p) =>
+          String(p.email || "").toLowerCase() === loginEmail ||
+          (loginPhoneDigits &&
+            normalizePhoneDigits(String(p.loginPhone || p.phone || "")) === loginPhoneDigits)
+      );
 
-    if (duplicateEmail) {
+    if (duplicateAccount) {
       return NextResponse.json(
-        { ok: false, error: "An account or pending application with this email already exists." },
+        { ok: false, error: "An account or pending application with this login email or phone number already exists." },
         { status: 409 }
       );
     }
@@ -89,7 +118,6 @@ export async function POST(req: Request) {
     }
 
     const pairingCode = generatePairingCode(slug);
-    const assignedUpi = upiId || `${slug}@okicici`;
     const nowTime = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
 
     let approved = false;
@@ -103,7 +131,12 @@ export async function POST(req: Request) {
         city,
         lat,
         lng,
-        phone,
+        phone: optionalPhone,
+        loginPhone: loginPhoneDigits,
+        timings,
+        description,
+        photoUrl,
+        previewDrops: 0,
         welcome: `Welcome to ${name}! Upload documents and print via QR.`,
         status: "active",
         printerOnline: false,
@@ -117,13 +150,13 @@ export async function POST(req: Request) {
         bridgeLastSeen: null,
         pairingCode,
         inventory: { a4Sheets: 500, glossySheets: 50, blackTonerPct: 100, colorInkPct: 100 },
-        upiId: assignedUpi,
+        upiId,
         customQrUrl: null,
         customLogoUrl: null,
         daysLeft: 30,
         planRate: current.platform.baseMonthlyPrice || 499,
         revenueInr: 0,
-        adminEmail: email,
+        adminEmail: loginEmail,
         adminPass: pass,
         access: { storefront: true, otherServices: true, canEditPricing: true },
         rates: {
@@ -150,11 +183,11 @@ export async function POST(req: Request) {
 
       await pool.query(
         `
-        insert into public.shops (name, slug, welcome_title, welcome_message, phone, email, address, city, lat, lng, status, upi_id, bridge_online, pairing_code)
-        values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, 'active', $11, false, $12)
+        insert into public.shops (name, slug, description, welcome_title, welcome_message, phone, email, address, city, lat, lng, operating_hours, status, upi_id, bridge_online, pairing_code)
+        values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, 'active', $13, false, $14)
         on conflict (slug) do nothing
         `,
-        [name, slug, name, newShop.welcome, phone, email, address, city, lat, lng, assignedUpi, pairingCode]
+        [name, slug, description || null, name, newShop.welcome, optionalPhone || null, loginEmail, address || null, city || null, lat, lng, timings || null, upiId, pairingCode]
       );
     } else {
       current.pendingShops.unshift({
@@ -164,10 +197,14 @@ export async function POST(req: Request) {
         city: address,
         lat,
         lng,
-        phone,
-        email,
+        phone: optionalPhone,
+        loginPhone: loginPhoneDigits,
+        timings,
+        description,
+        photoUrl,
+        email: loginEmail,
         pass,
-        upiId: assignedUpi,
+        upiId,
         pairingCode,
         status: "Pending Approval",
         createdAt: new Date().toISOString(),

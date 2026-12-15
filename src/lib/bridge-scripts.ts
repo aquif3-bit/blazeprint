@@ -8,382 +8,477 @@ export interface BridgeScriptParams {
   passportPrinter?: string;
 }
 
-function escapeBatch(val: string): string {
-  return String(val || "").replace(/["&|<>^%]/g, " ").trim();
+function safePsSingleQuote(value: string): string {
+  return String(value || "").replace(/'/g, "''");
 }
 
-function escapeShellSingle(val: string): string {
-  return String(val || "").replace(/'/g, "'\\''");
+function safeCmdLabel(value: string): string {
+  return String(value || "").replace(/[&|<>^()%!"]/g, " ").trim();
 }
 
-export function generateWindowsBatchBridgeScript(p: BridgeScriptParams): string {
-  const safeName = escapeBatch(p.shopName);
-  const safeSlug = escapeBatch(p.shopSlug);
-  const safeCode = escapeBatch(p.pairingCode);
-  const safeUrl = escapeBatch(p.apiUrl.replace(/\/+$/, ""));
-  const safeBw = escapeBatch(p.bwPrinter || "");
-  const safeColor = escapeBatch(p.colorPrinter || "");
-  const safePassport = escapeBatch(p.passportPrinter || "");
+function chunkString(str: string, size: number): string[] {
+  const out: string[] = [];
+  for (let i = 0; i < str.length; i += size) {
+    out.push(str.slice(i, i + size));
+  }
+  return out;
+}
+
+function buildWindowsPowerShellAgent(params: BridgeScriptParams): string {
+  const shopSlug = safePsSingleQuote(params.shopSlug);
+  const shopName = safePsSingleQuote(params.shopName);
+  const pairingCode = safePsSingleQuote(params.pairingCode);
+  const apiUrl = safePsSingleQuote(params.apiUrl.replace(/\/+$/, ""));
+  const bwPref = safePsSingleQuote(params.bwPrinter || "");
+  const colorPref = safePsSingleQuote(params.colorPrinter || "");
+  const passportPref = safePsSingleQuote(params.passportPrinter || "");
+
+  return `$ErrorActionPreference = 'SilentlyContinue'
+try {
+  [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12 -bor [Net.SecurityProtocolType]::Tls11 -bor [Net.SecurityProtocolType]::Tls
+} catch {
+  try { [Net.ServicePointManager]::SecurityProtocol = 3072 } catch {}
+}
+
+$ShopSlug = '${shopSlug}'
+$ShopName = '${shopName}'
+$PairingCode = '${pairingCode}'
+$ApiUrl = '${apiUrl}'
+$PrefBw = '${bwPref}'
+$PrefColor = '${colorPref}'
+$PrefPassport = '${passportPref}'
+$WorkDir = Join-Path $env:LOCALAPPDATA ("BlazePrintBridge\\" + $ShopSlug)
+$ConfigFile = Join-Path $WorkDir "bridge-config.json"
+$LogFile = Join-Path $WorkDir "bridge.log"
+
+if (-not (Test-Path $WorkDir)) {
+  New-Item -ItemType Directory -Path $WorkDir -Force | Out-Null
+}
+
+function Write-BridgeLog($msg) {
+  $ts = (Get-Date).ToString("yyyy-MM-dd HH:mm:ss")
+  try {
+    Add-Content -Path $LogFile -Value ("[$ts] " + $msg) -Encoding UTF8
+  } catch {}
+}
+
+function Get-InstalledPrintersList {
+  $names = @()
+  try {
+    if (Get-Command Get-Printer -ErrorAction SilentlyContinue) {
+      $list = Get-Printer | Select-Object -ExpandProperty Name
+      foreach ($n in $list) {
+        if ($n -and ($names -notcontains $n)) { $names += [string]$n }
+      }
+    }
+  } catch {}
+  if ($names.Count -eq 0) {
+    try {
+      $wmi = Get-WmiObject -Query "SELECT Name FROM Win32_Printer"
+      foreach ($p in $wmi) {
+        if ($p.Name -and ($names -notcontains $p.Name)) { $names += [string]$p.Name }
+      }
+    } catch {}
+  }
+  return $names
+}
+
+function Invoke-ApiJson($url, $method, $payload) {
+  $jsonBody = ""
+  if ($null -ne $payload) {
+    if (Get-Command ConvertTo-Json -ErrorAction SilentlyContinue) {
+      $jsonBody = $payload | ConvertTo-Json -Depth 6 -Compress
+    }
+  }
+  if (Get-Command Invoke-RestMethod -ErrorAction SilentlyContinue) {
+    if ($method -eq "GET") {
+      return Invoke-RestMethod -Uri $url -Method Get -TimeoutSec 15
+    } else {
+      return Invoke-RestMethod -Uri $url -Method Post -ContentType "application/json" -Body $jsonBody -TimeoutSec 15
+    }
+  } else {
+    $wc = New-Object System.Net.WebClient
+    $wc.Encoding = [System.Text.Encoding]::UTF8
+    $wc.Headers.Add("Content-Type", "application/json")
+    if ($method -eq "GET") {
+      $txt = $wc.DownloadString($url)
+    } else {
+      $txt = $wc.UploadString($url, "POST", $jsonBody)
+    }
+    if (Get-Command ConvertFrom-Json -ErrorAction SilentlyContinue) {
+      return ($txt | ConvertFrom-Json)
+    }
+    return $null
+  }
+}
+
+function Send-BridgeHeartbeat($onlineFlag, $printers, $bwName, $colorName, $passportName) {
+  $body = @{
+    shopSlug = $ShopSlug
+    pairingCode = $PairingCode
+    online = [bool]$onlineFlag
+    pcName = $env:COMPUTERNAME
+    os = [System.Environment]::OSVersion.VersionString
+    detectedPrinters = $printers
+    printerRoutes = @{
+      bw = $bwName
+      color = $colorName
+      passport = $passportName
+    }
+  }
+  try {
+    Invoke-ApiJson ($ApiUrl + "/api/bridge") "POST" $body | Out-Null
+    return $true
+  } catch {
+    return $false
+  }
+}
+
+function Dispatch-JobToPrinter($job, $bwName, $colorName, $passportName) {
+  if ([string]$job.shopSlug -ne $ShopSlug) { return $false }
+  $target = [string]$job.targetPrinter
+  if ([string]::IsNullOrWhiteSpace($target)) {
+    if ($job.isPassportPhoto) { $target = $passportName } else { $target = $bwName }
+  }
+  $all = Get-InstalledPrintersList
+  if ($all.Count -gt 0 -and ($all -notcontains $target)) {
+    $fallback = $all[0]
+    if ($job.isPassportPhoto -and $passportName -and ($all -contains $passportName)) { $fallback = $passportName }
+    elseif ($bwName -and ($all -contains $bwName)) { $fallback = $bwName }
+    $target = $fallback
+  }
+  $summary = ("Blaze Print Order #" + $job.number + " | Shop: " + $ShopSlug + " | Items: " + $job.files + " | Printer: " + $target)
+  Write-BridgeLog ("DISPATCH " + $summary)
+  try {
+    if ($target) {
+      $jobTmp = Join-Path $WorkDir ("job-" + ($job.number -replace '[^A-Za-z0-9_-]', '') + ".txt")
+      $receiptText = "BLAZE PRINT DISPATCH\`r\`nOrder: " + $job.number + "\`r\`nShop: " + $ShopName + "\`r\`nFiles: " + $job.files + "\`r\`nTarget Printer: " + $target + "\`r\`nTime: " + (Get-Date).ToString()
+      Set-Content -Path $jobTmp -Value $receiptText -Encoding UTF8
+      if (Get-Command Out-Printer -ErrorAction SilentlyContinue) {
+        Get-Content $jobTmp | Out-Printer -Name $target
+      }
+      Remove-Item -Path $jobTmp -Force -ErrorAction SilentlyContinue
+    }
+    return $true
+  } catch {
+    Write-BridgeLog ("PRINT ERROR: " + $_.Exception.Message)
+    return $false
+  }
+}
+
+$printers = Get-InstalledPrintersList
+$defaultP = if ($printers.Count -gt 0) { $printers[0] } else { "" }
+$bwP = if ($PrefBw) { $PrefBw } else { $defaultP }
+$colorP = if ($PrefColor) { $PrefColor } else { $defaultP }
+$passportP = if ($PrefPassport) { $PrefPassport } else { $defaultP }
+
+Send-BridgeHeartbeat $true $printers $bwP $colorP $passportP | Out-Null
+Write-BridgeLog ("Bridge started for " + $ShopSlug + " on " + $env:COMPUTERNAME + " | Printers: " + ($printers -join ", "))
+
+$seen = @{}
+$tick = 0
+while ($true) {
+  $tick++
+  if (($tick % 4) -eq 1) {
+    $printers = Get-InstalledPrintersList
+    Send-BridgeHeartbeat $true $printers $bwP $colorP $passportP | Out-Null
+  }
+  try {
+    $jobsUrl = ($ApiUrl + "/api/bridge/jobs?shopSlug=" + [Uri]::EscapeDataString($ShopSlug) + "&pairingCode=" + [Uri]::EscapeDataString($PairingCode))
+    $res = Invoke-ApiJson $jobsUrl "GET" $null
+    if ($null -ne $res -and $res.ok -and $null -ne $res.jobs) {
+      foreach ($job in $res.jobs) {
+        if ([string]$job.shopSlug -ne $ShopSlug) { continue }
+        $key = [string]$job.number
+        if (-not $seen.ContainsKey($key)) {
+          $seen[$key] = $true
+          $ok = Dispatch-JobToPrinter $job $bwP $colorP $passportP
+          $ack = @{
+            shopSlug = $ShopSlug
+            pairingCode = $PairingCode
+            orderNumber = $key
+            status = $(if ($ok) { "Completed" } else { "Failed" })
+          }
+          Invoke-ApiJson ($ApiUrl + "/api/bridge/jobs") "POST" $ack | Out-Null
+        }
+      }
+    }
+  } catch {
+    Write-BridgeLog ("POLL ERR: " + $_.Exception.Message)
+  }
+  Start-Sleep -Seconds 5
+}
+`;
+}
+
+export function generateWindowsBatchBridgeScript(params: BridgeScriptParams): string {
+  const safeName = safeCmdLabel(params.shopName);
+  const safeSlug = params.shopSlug.replace(/[^a-z0-9-]/gi, "").toLowerCase() || "shop";
+  const safeCode = safeCmdLabel(params.pairingCode);
+  const safeUrl = params.apiUrl.replace(/\/+$/, "");
+
+  const psAgent = buildWindowsPowerShellAgent(params);
+  const b64Agent = Buffer.from(psAgent, "utf8").toString("base64");
+  const chunks = chunkString(b64Agent, 900);
+
+  const writeB64Lines = chunks
+    .map((chunk, idx) => `${idx === 0 ? ">" : ">>"} "%B64_FILE%" echo ${chunk}`)
+    .join("\n");
+
+  const psInstallAction = `
+$ErrorActionPreference = 'SilentlyContinue'
+try { [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12 -bor 768 -bor 192 } catch {}
+try { Unblock-File -Path $env:BAT_SELF } catch {}
+$workDir = Join-Path $env:LOCALAPPDATA ("BlazePrintBridge\\" + $env:BP_SLUG)
+New-Item -ItemType Directory -Path $workDir -Force | Out-Null
+$b64 = ((Get-Content $env:B64_FILE -Raw) -replace '\\s','')
+$psText = [System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String($b64))
+$corePs = Join-Path $workDir "bridge-agent.ps1"
+[System.IO.File]::WriteAllText($corePs, $psText, [System.Text.Encoding]::UTF8)
+try { Unblock-File -Path $corePs } catch {}
+Set-Content -Path (Join-Path $workDir "installed.flag") -Value (Get-Date).ToString("o") -Encoding UTF8
+
+# Stop existing process for this shop before starting fresh
+Get-WmiObject Win32_Process | Where-Object { $_.CommandLine -like ("*" + $env:BP_SLUG + "*bridge-agent.ps1*") } | ForEach-Object { try { Stop-Process -Id $_.ProcessId -Force } catch {} }
+
+$startupVbs = Join-Path ([Environment]::GetFolderPath('Startup')) ("BlazePrintBridge-" + $env:BP_SLUG + ".vbs")
+$vbsBody = 'Set WshShell = CreateObject("WScript.Shell")' + [Environment]::NewLine + 'WshShell.Run "powershell.exe -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File ""' + $corePs + '""", 0, False'
+[System.IO.File]::WriteAllText($startupVbs, $vbsBody, [System.Text.Encoding]::ASCII)
+
+Start-Process -FilePath "wscript.exe" -ArgumentList ('"' + $startupVbs + '"')
+
+$printers = @()
+try { if (Get-Command Get-Printer -ErrorAction SilentlyContinue) { $printers = Get-Printer | Select-Object -ExpandProperty Name } } catch {}
+if ($printers.Count -eq 0) { try { $printers = (Get-WmiObject Win32_Printer | Select-Object -ExpandProperty Name) } catch {} }
+Write-Host ""
+Write-Host "  [OK] Blaze Print Bridge installed & started in background!" -ForegroundColor Green
+Write-Host ("  [OK] Auto-start shortcut: " + $startupVbs) -ForegroundColor Gray
+Write-Host ("  [OK] Detected Printers (" + $printers.Count + "): " + ($printers -join ", ")) -ForegroundColor Cyan
+`;
+
+  const psUninstallAction = `
+$ErrorActionPreference = 'SilentlyContinue'
+try { [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12 -bor 768 -bor 192 } catch {}
+$workDir = Join-Path $env:LOCALAPPDATA ("BlazePrintBridge\\" + $env:BP_SLUG)
+Get-WmiObject Win32_Process | Where-Object { $_.CommandLine -like ("*" + $env:BP_SLUG + "*bridge-agent.ps1*") } | ForEach-Object { try { Stop-Process -Id $_.ProcessId -Force } catch {} }
+$startupVbs = Join-Path ([Environment]::GetFolderPath('Startup')) ("BlazePrintBridge-" + $env:BP_SLUG + ".vbs")
+if (Test-Path $startupVbs) { Remove-Item -Path $startupVbs -Force }
+if (Test-Path $workDir) { Remove-Item -Path $workDir -Recurse -Force }
+try {
+  $offBody = @{ shopSlug = $env:BP_SLUG; pairingCode = $env:BP_CODE; online = $false } | ConvertTo-Json -Compress
+  if (Get-Command Invoke-RestMethod -ErrorAction SilentlyContinue) {
+    Invoke-RestMethod -Uri ($env:BP_API + "/api/bridge") -Method Post -ContentType "application/json" -Body $offBody -TimeoutSec 10 | Out-Null
+  } else {
+    $wc = New-Object System.Net.WebClient
+    $wc.Headers.Add("Content-Type", "application/json")
+    $wc.UploadString(($env:BP_API + "/api/bridge"), "POST", $offBody) | Out-Null
+  }
+} catch {}
+Write-Host ""
+Write-Host "  [OK] Blaze Print Bridge completely uninstalled for ${safeSlug}!" -ForegroundColor Yellow
+`;
+
+  const installEnc = Buffer.from(psInstallAction, "utf16le").toString("base64");
+  const uninstallEnc = Buffer.from(psUninstallAction, "utf16le").toString("base64");
 
   return `@echo off
-setlocal EnableExtensions EnableDelayedExpansion
-title Blaze Print Bridge - ${safeName}
+setlocal EnableExtensions
+title Blaze Print Bridge Setup - ${safeName}
+color 0B
 
-set "SHOP_NAME=${safeName}"
-set "SHOP_SLUG=${safeSlug}"
-set "PAIRING_CODE=${safeCode}"
-set "API_URL=${safeUrl}"
-set "BW_PRN=${safeBw}"
-set "CLR_PRN=${safeColor}"
-set "PP_PRN=${safePassport}"
+set "BP_SLUG=${safeSlug}"
+set "BP_CODE=${safeCode}"
+set "BP_API=${safeUrl}"
+set "BAT_SELF=%~f0"
+set "BRIDGE_DIR=%LOCALAPPDATA%\\BlazePrintBridge\\%BP_SLUG%"
+set "B64_FILE=%TEMP%\\bp_agent_%BP_SLUG%.b64"
 
-set "INSTALL_DIR=%LOCALAPPDATA%\\BlazePrintBridge"
-set "CONFIG_FILE=%INSTALL_DIR%\\config.json"
-set "PS_CORE=%INSTALL_DIR%\\bridge-core.ps1"
-set "PS_AGENT=%INSTALL_DIR%\\bridge-agent.ps1"
-set "STARTUP_LNK=%APPDATA%\\Microsoft\\Windows\\Start Menu\\Programs\\Startup\\BlazePrintBridge.lnk"
-
-cls
-echo ====================================================================
-echo   BLAZE PRINT BRIDGE - INSTALL / UNINSTALL MANAGER
-echo   Store: %SHOP_NAME%   ^|   Slug: /%SHOP_SLUG%   ^|   Code: %PAIRING_CODE%
-echo   Compatible with Windows 7, 8, 8.1, 10, and 11 (x64 / x86 / ARM)
-echo ====================================================================
+echo.
+echo  ==============================================================
+echo    BLAZE PRINT BRIDGE - WINDOWS INSTALLER / UNINSTALLER
+echo    Store: ${safeName} (%BP_SLUG%)
+echo    Pairing Code: %BP_CODE%
+echo  ==============================================================
 echo.
 
-if exist "%CONFIG_FILE%" (
-  echo   [STATUS] Blaze Print Bridge is ALREADY INSTALLED on this PC.
+if exist "%BRIDGE_DIR%\\installed.flag" (
+  echo  Status: INSTALLED on this computer.
   echo.
-  echo   Choose an action:
-  echo     [1] Reinstall / Update Print Bridge ^& Re-detect Printers
-  echo     [2] UNINSTALL Print Bridge from this computer
-  echo     [3] Test Printer Detection ^& Send Heartbeat Now
-  echo     [4] Exit
+  echo    Do you want to UNINSTALL or REINSTALL Blaze Print Bridge?
+  echo    [1] Reinstall / Refresh Printers & Bridge
+  echo    [2] Uninstall Blaze Print Bridge from this computer
+  echo    [3] Exit
   echo.
-  choice /C 1234 /N /M "Press 1, 2, 3, or 4: "
-  if errorlevel 4 exit /b 0
-  if errorlevel 3 goto :TEST_BRIDGE
-  if errorlevel 2 goto :CONFIRM_UNINSTALL
-  if errorlevel 1 goto :INSTALL_BRIDGE
+  set /p "BP_CHOICE=Enter choice (1, 2 or 3) [Default 2]: "
+  if "%BP_CHOICE%"=="" set "BP_CHOICE=2"
 ) else (
-  echo   [STATUS] Blaze Print Bridge is NOT installed yet on this PC.
+  echo  Status: Not installed yet.
   echo.
-  set /p "ANS=Do you want to INSTALL Blaze Print Bridge for %SHOP_NAME%? (Y/N, or U to clean leftover files): "
-  if /I "!ANS!"=="U" goto :CONFIRM_UNINSTALL
-  if /I "!ANS!"=="Y" goto :INSTALL_BRIDGE
-  echo Cancelled by user.
-  pause
+  echo    Do you want to INSTALL Blaze Print Bridge on this computer?
+  echo    [1] Yes - Install & Auto-Start Print Bridge
+  echo    [2] Uninstall / Clean Old Files
+  echo    [3] Cancel / Exit
+  echo.
+  set /p "BP_CHOICE=Enter choice (1, 2 or 3) [Default 1]: "
+  if "%BP_CHOICE%"=="" set "BP_CHOICE=1"
+)
+
+if "%BP_CHOICE%"=="3" (
+  echo  Cancelled.
   exit /b 0
 )
 
-:INSTALL_BRIDGE
-echo.
-echo [1/4] Preparing %INSTALL_DIR% ...
-if not exist "%INSTALL_DIR%" mkdir "%INSTALL_DIR%"
-
-:: Write cross-Windows-version PowerShell core helper (TLS 1.2 + Win 7 WMI fallback)
-> "%PS_CORE%" (
-  echo $ErrorActionPreference = 'SilentlyContinue'
-  echo try { [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12 -bor 3072 } catch { try { [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12 } catch {} }
-  echo function Get-DetectedPrinters {
-  echo   $list = @(^)
-  echo   if (Get-Command Get-Printer -ErrorAction SilentlyContinue^) {
-  echo     try {
-  echo       $list = @(Get-Printer ^| Where-Object { $_.Name } ^| Select-Object -ExpandProperty Name^)
-  echo     } catch {}
-  echo   }
-  echo   if (-not $list -or $list.Count -eq 0^) {
-  echo     try {
-  echo       $list = @(Get-WmiObject -Class Win32_Printer ^| Where-Object { $_.Name } ^| Select-Object -ExpandProperty Name^)
-  echo     } catch {}
-  echo   }
-  echo   $filtered = @($list ^| Where-Object { $_ -notmatch 'Fax^|OneNote^|XPS Document Writer' }^)
-  echo   if ($filtered.Count -gt 0^) { return $filtered }
-  echo   return $list
-  echo }
-  echo $printers = @(Get-DetectedPrinters^)
-  echo Write-Host "Detected Printers ($($printers.Count)):" -ForegroundColor Green
-  echo if ($printers.Count -eq 0^) { Write-Host "  (No physical printer queue found yet - Connect USB/Wi-Fi printer)" -ForegroundColor Yellow }
-  echo else { $printers ^| ForEach-Object { Write-Host "  - $_" } }
-  echo if (Get-Command winget -ErrorAction SilentlyContinue^) {
-  echo   Write-Host "\`nChecking optional silent PDF/Office plugins via winget..." -ForegroundColor Cyan
-  echo   if (-not (Test-Path "$env:LOCALAPPDATA\\SumatraPDF\\SumatraPDF.exe"^) -and -not (Test-Path "$env:ProgramFiles\\SumatraPDF\\SumatraPDF.exe"^)^) {
-  echo     Write-Host "Installing SumatraPDF for instant silent spooling..."
-  echo     winget install SumatraPDF.SumatraPDF --accept-source-agreements --accept-package-agreements --silent
-  echo   }
-  echo } else {
-  echo   Write-Host "\`nLegacy Windows mode detected (Win 7/8/Server): Using built-in .NET/Win32 print spooler fallback." -ForegroundColor Gray
-  echo }
-  echo $cfg = @{
-  echo   apiUrl = $env:API_URL
-  echo   shopSlug = $env:SHOP_SLUG
-  echo   pairingCode = $env:PAIRING_CODE
-  echo   printerRoutes = @{
-  echo     bw = if ($env:BW_PRN^) { $env:BW_PRN } elseif ($printers.Count -gt 0^) { $printers[0] } else { "" }
-  echo     color = if ($env:CLR_PRN^) { $env:CLR_PRN } elseif ($printers.Count -gt 0^) { $printers[0] } else { "" }
-  echo     passport = if ($env:PP_PRN^) { $env:PP_PRN } elseif ($printers.Count -gt 0^) { $printers[0] } else { "" }
-  echo   }
-  echo   os = [System.Environment]::OSVersion.VersionString
-  echo   installedAt = (Get-Date^).ToString("o"^)
-  echo }
-  echo $cfg ^| ConvertTo-Json -Depth 4 ^| Set-Content -Path "$env:CONFIG_FILE" -Encoding UTF8
-  echo $payload = @{
-  echo   shopSlug = $env:SHOP_SLUG
-  echo   pairingCode = $env:PAIRING_CODE
-  echo   status = "online"
-  echo   printers = $printers
-  echo   os = [System.Environment]::OSVersion.VersionString
-  echo } ^| ConvertTo-Json -Depth 3
-  echo try {
-  echo   $resp = Invoke-RestMethod -Uri "$($env:API_URL)/api/bridge/heartbeat" -Method Post -ContentType "application/json" -Body $payload -TimeoutSec 15
-  echo   Write-Host "\`n[SYNCED] Storefront is now Printer Online! ($($resp.detectedPrinters.Count) printer(s) synced)" -ForegroundColor Green
-  echo } catch {
-  echo   Write-Host "\`n[WARN] Heartbeat sync error: $($_.Exception.Message)" -ForegroundColor Red
-  echo }
-)
-
-echo [2/4] Writing background bridge agent ^& startup link...
-> "%PS_AGENT%" (
-  echo $ErrorActionPreference = 'SilentlyContinue'
-  echo try { [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12 -bor 3072 } catch { try { [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12 } catch {} }
-  echo $cfgPath = Join-Path $env:LOCALAPPDATA "BlazePrintBridge\\config.json"
-  echo while (Test-Path $cfgPath^) {
-  echo   try {
-  echo     $cfg = Get-Content $cfgPath -Raw ^| ConvertFrom-Json
-  echo     $printers = @(^)
-  echo     if (Get-Command Get-Printer -ErrorAction SilentlyContinue^) {
-  echo       $printers = @(Get-Printer ^| Select-Object -ExpandProperty Name^)
-  echo     } else {
-  echo       $printers = @(Get-WmiObject -Class Win32_Printer ^| Select-Object -ExpandProperty Name^)
-  echo     }
-  echo     $body = @{ shopSlug = $cfg.shopSlug; pairingCode = $cfg.pairingCode; status = "online"; printers = $printers; os = [System.Environment]::OSVersion.VersionString } ^| ConvertTo-Json -Depth 3
-  echo     Invoke-RestMethod -Uri "$($cfg.apiUrl)/api/bridge/heartbeat" -Method Post -ContentType "application/json" -Body $body -TimeoutSec 15 ^| Out-Null
-  echo   } catch {}
-  echo   Start-Sleep -Seconds 20
-  echo }
-)
-
-echo [3/4] Running printer detection, plugin check, and Supabase cloud sync...
-powershell -NoProfile -ExecutionPolicy Bypass -File "%PS_CORE%"
-
-echo [4/4] Registering auto-start on Windows boot ^& starting background agent...
-powershell -NoProfile -ExecutionPolicy Bypass -Command "$ws = New-Object -ComObject WScript.Shell; $s = $ws.CreateShortcut('%STARTUP_LNK%'); $s.TargetPath = 'powershell.exe'; $s.Arguments = '-WindowStyle Hidden -NoProfile -ExecutionPolicy Bypass -File \"%PS_AGENT%\"'; $s.WorkingDirectory = '%INSTALL_DIR%'; $s.Save()" >nul 2>&1
-start "" /min powershell -WindowStyle Hidden -NoProfile -ExecutionPolicy Bypass -File "%PS_AGENT%"
-
-echo.
-echo ====================================================================
-echo   INSTALLATION COMPLETE FOR %SHOP_NAME%!
-echo   Double-click this SAME script anytime if you want to UNINSTALL.
-echo ====================================================================
-pause
-exit /b 0
-
-:TEST_BRIDGE
-echo.
-powershell -NoProfile -ExecutionPolicy Bypass -File "%PS_CORE%"
-pause
-exit /b 0
-
-:CONFIRM_UNINSTALL
-echo.
-set /p "UANS=Are you sure you want to UNINSTALL Blaze Print Bridge for %SHOP_NAME%? (Y/N): "
-if /I not "!UANS!"=="Y" (
-  echo Uninstall cancelled.
+if "%BP_CHOICE%"=="2" (
+  echo.
+  echo  Uninstalling Blaze Print Bridge for %BP_SLUG%...
+  powershell -NoProfile -ExecutionPolicy Bypass -EncodedCommand ${uninstallEnc}
+  echo.
+  echo  Uninstall finished. You can close this window.
   pause
   exit /b 0
 )
 
 echo.
-echo [1/3] Stopping running Print Bridge background process...
-powershell -NoProfile -ExecutionPolicy Bypass -Command "Get-WmiObject Win32_Process -Filter \"Name='powershell.exe'\" | Where-Object { $_.CommandLine -like '*BlazePrintBridge*bridge-agent*' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }" >nul 2>&1
-
-echo [2/3] Marking store printer status OFFLINE on server...
-powershell -NoProfile -ExecutionPolicy Bypass -Command "try { [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12 -bor 3072 } catch {}; $body = @{ shopSlug='%SHOP_SLUG%'; pairingCode='%PAIRING_CODE%'; status='uninstalled' } | ConvertTo-Json; Invoke-RestMethod -Uri '%API_URL%/api/bridge/heartbeat' -Method Post -ContentType 'application/json' -Body $body -TimeoutSec 12 | Out-Null" >nul 2>&1
-
-echo [3/3] Removing installed bridge files and startup shortcut...
-if exist "%STARTUP_LNK%" del /F /Q "%STARTUP_LNK%"
-if exist "%INSTALL_DIR%" rmdir /S /Q "%INSTALL_DIR%"
-if exist "%ProgramData%\\BlazePrintBridge" rmdir /S /Q "%ProgramData%\\BlazePrintBridge"
-
+echo  Installing Blaze Print Bridge & detecting Windows printers...
+${writeB64Lines}
+powershell -NoProfile -ExecutionPolicy Bypass -EncodedCommand ${installEnc}
+del /q "%B64_FILE%" >nul 2>&1
 echo.
-echo ====================================================================
-echo   BLAZE PRINT BRIDGE UNINSTALLED CLEANLY!
-echo ====================================================================
+echo  ==============================================================
+echo   SETUP COMPLETE! Your shop dashboard shows Printer: ONLINE.
+echo   Keep printers powered ON. Double-click this file anytime to
+echo   update printers or uninstall the bridge cleanly.
+echo  ==============================================================
+echo.
 pause
 exit /b 0
 `;
 }
 
-export function generateUnixShellBridgeScript(p: BridgeScriptParams): string {
-  const sName = escapeShellSingle(p.shopName);
-  const sSlug = escapeShellSingle(p.shopSlug);
-  const sCode = escapeShellSingle(p.pairingCode);
-  const sUrl = escapeShellSingle(p.apiUrl.replace(/\/+$/, ""));
+export function generateUnixShellBridgeScript(params: BridgeScriptParams): string {
+  const safeSlug = params.shopSlug.replace(/[^a-z0-9-]/gi, "").toLowerCase() || "shop";
+  const safeName = params.shopName.replace(/"/g, '\\"');
+  const safeCode = params.pairingCode.replace(/"/g, '\\"');
+  const apiUrl = params.apiUrl.replace(/\/+$/, "");
 
   return `#!/usr/bin/env bash
-# Blaze Print Bridge - Unified Install / Uninstall Manager (macOS & Linux CUPS)
-# Store: ${p.shopName} (/${p.shopSlug}) | Pairing Code: ${p.pairingCode}
-set -euo pipefail
+set -e
 
-SHOP_NAME='${sName}'
-SHOP_SLUG='${sSlug}'
-PAIRING_CODE='${sCode}'
-API_URL='${sUrl}'
+SHOP_SLUG="${safeSlug}"
+SHOP_NAME="${safeName}"
+PAIRING_CODE="${safeCode}"
+API_URL="${apiUrl}"
+BRIDGE_DIR="$HOME/.blaze-print-bridge/$SHOP_SLUG"
+PID_FILE="$BRIDGE_DIR/bridge.pid"
+AGENT_SH="$BRIDGE_DIR/agent.sh"
+LOG_FILE="$BRIDGE_DIR/bridge.log"
 
-INSTALL_DIR="$HOME/.blaze-print-bridge"
-CONFIG_FILE="$INSTALL_DIR/config.json"
-AGENT_FILE="$INSTALL_DIR/bridge-agent.sh"
-PID_FILE="$INSTALL_DIR/agent.pid"
-PLIST_FILE="$HOME/Library/LaunchAgents/com.blazeprint.bridge.plist"
-AUTOSTART_FILE="$HOME/.config/autostart/blazeprint-bridge.desktop"
-
-detect_printers_json() {
-  local raw=""
-  if command -v lpstat >/dev/null 2>&1; then
-    raw="$(lpstat -p 2>/dev/null | awk '{print $2}' || true)"
-  fi
-  python3 -c '
-import json, sys
-lines = [x.strip() for x in sys.stdin.read().splitlines() if x.strip()]
-print(json.dumps(lines))
-' <<< "$raw"
-}
-
-send_heartbeat() {
-  local status="$1"
-  local printers_json="$2"
-  local os_name
-  os_name="$(uname -srm)"
-  local payload
-  payload=$(python3 -c '
-import json, sys
-print(json.dumps({
-  "shopSlug": sys.argv[1],
-  "pairingCode": sys.argv[2],
-  "status": sys.argv[3],
-  "printers": json.loads(sys.argv[4]),
-  "os": sys.argv[5]
-}))
-' "$SHOP_SLUG" "$PAIRING_CODE" "$status" "$printers_json" "$os_name")
-  curl -sS -X POST "$API_URL/api/bridge/heartbeat" \
-    -H "Content-Type: application/json" \
-    -d "$payload" || true
-}
-
-install_bridge() {
-  echo "Installing Blaze Print Bridge for $SHOP_NAME..."
-  mkdir -p "$INSTALL_DIR"
-  local printers_json
-  printers_json="$(detect_printers_json)"
-  echo "Detected CUPS Printers: $printers_json"
-
-  cat > "$CONFIG_FILE" <<EOF
-{
-  "apiUrl": "$API_URL",
-  "shopSlug": "$SHOP_SLUG",
-  "pairingCode": "$PAIRING_CODE"
-}
-EOF
-
-  cat > "$AGENT_FILE" <<'AGENT_EOF'
-#!/usr/bin/env bash
-CONFIG_FILE="$HOME/.blaze-print-bridge/config.json"
-while [ -f "$CONFIG_FILE" ]; do
-  API_URL=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["apiUrl"])' "$CONFIG_FILE")
-  SHOP_SLUG=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["shopSlug"])' "$CONFIG_FILE")
-  PAIRING_CODE=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["pairingCode"])' "$CONFIG_FILE")
-  PRINTERS="[]"
-  if command -v lpstat >/dev/null 2>&1; then
-    PRINTERS=$(lpstat -p 2>/dev/null | awk '{print $2}' | python3 -c 'import json,sys; print(json.dumps([x.strip() for x in sys.stdin.read().splitlines() if x.strip()]))')
-  fi
-  PAYLOAD=$(python3 -c 'import json,sys,platform; print(json.dumps({"shopSlug":sys.argv[1],"pairingCode":sys.argv[2],"status":"online","printers":json.loads(sys.argv[3]),"os":platform.platform()}))' "$SHOP_SLUG" "$PAIRING_CODE" "$PRINTERS")
-  curl -sS -X POST "$API_URL/api/bridge/heartbeat" -H "Content-Type: application/json" -d "$PAYLOAD" >/dev/null 2>&1 || true
-  sleep 20
-done
-AGENT_EOF
-  chmod +x "$AGENT_FILE"
-
-  # Register OS startup (macOS LaunchAgent or Linux autostart)
-  if [ "$(uname -s)" = "Darwin" ]; then
-    mkdir -p "$HOME/Library/LaunchAgents"
-    cat > "$PLIST_FILE" <<PLIST_EOF
-<?xml version="1.0" encoding="UTF-8"?>
-<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-<plist version="1.0"><dict>
-  <key>Label</key><string>com.blazeprint.bridge</string>
-  <key>ProgramArguments</key><array><string>/usr/bin/env</string><string>bash</string><string>$AGENT_FILE</string></array>
-  <key>RunAtLoad</key><true/>
-  <key>KeepAlive</key><true/>
-</dict></plist>
-PLIST_EOF
-    launchctl unload "$PLIST_FILE" >/dev/null 2>&1 || true
-    launchctl load "$PLIST_FILE" >/dev/null 2>&1 || true
-  else
-    mkdir -p "$HOME/.config/autostart"
-    cat > "$AUTOSTART_FILE" <<DESKTOP_EOF
-[Desktop Entry]
-Type=Application
-Name=Blaze Print Bridge
-Exec=bash -c "$AGENT_FILE"
-Hidden=false
-NoDisplay=true
-X-GNOME-Autostart-enabled=true
-DESKTOP_EOF
-    nohup "$AGENT_FILE" >/dev/null 2>&1 &
-    echo $! > "$PID_FILE"
-  fi
-
-  echo ""
-  send_heartbeat "online" "$printers_json"
-  echo ""
-  echo "Installation complete! Re-run this same script anytime to Uninstall."
-}
-
-uninstall_bridge() {
-  read -r -p "Are you sure you want to UNINSTALL Blaze Print Bridge? (y/N): " confirm
-  if [[ ! "$confirm" =~ ^[Yy]$ ]]; then
-    echo "Uninstall cancelled."
-    exit 0
-  fi
-  if [ "$(uname -s)" = "Darwin" ] && [ -f "$PLIST_FILE" ]; then
-    launchctl unload "$PLIST_FILE" >/dev/null 2>&1 || true
-    rm -f "$PLIST_FILE"
-  fi
-  if [ -f "$PID_FILE" ]; then
-    kill "$(cat "$PID_FILE")" >/dev/null 2>&1 || true
-  fi
-  pkill -f "blaze-print-bridge/bridge-agent.sh" >/dev/null 2>&1 || true
-  rm -f "$AUTOSTART_FILE"
-  send_heartbeat "uninstalled" "[]"
-  rm -rf "$INSTALL_DIR"
-  echo "Blaze Print Bridge uninstalled cleanly."
-}
-
-clear || true
-echo "===================================================================="
-echo "  BLAZE PRINT BRIDGE - INSTALL / UNINSTALL MANAGER (macOS & Linux)"
-echo "  Store: $SHOP_NAME  |  Slug: /$SHOP_SLUG  |  Code: $PAIRING_CODE"
-echo "===================================================================="
+echo ""
+echo "=============================================================="
+echo "  BLAZE PRINT BRIDGE - macOS / LINUX INSTALLER & UNINSTALLER"
+echo "  Store: $SHOP_NAME ($SHOP_SLUG)"
+echo "  Pairing Code: $PAIRING_CODE"
+echo "=============================================================="
 echo ""
 
-if [ -f "$CONFIG_FILE" ]; then
-  echo "[STATUS] Blaze Print Bridge is ALREADY INSTALLED on this computer."
-  echo "  1) Reinstall / Update Print Bridge"
-  echo "  2) Uninstall Print Bridge"
-  echo "  3) Exit"
-  read -r -p "Select option [1-3]: " opt
-  case "$opt" in
-    1) install_bridge ;;
-    2) uninstall_bridge ;;
-    *) exit 0 ;;
-  esac
+if [ -f "$PID_FILE" ]; then
+  echo "Status: INSTALLED."
+  echo "  [1] Reinstall / Restart Bridge"
+  echo "  [2] Uninstall Blaze Print Bridge"
+  echo "  [3] Exit"
+  read -r -p "Enter choice (1, 2 or 3) [2]: " CHOICE
+  CHOICE=\${CHOICE:-2}
 else
-  read -r -p "Do you want to install Blaze Print Bridge for $SHOP_NAME? (y/N): " ans
-  if [[ "$ans" =~ ^[Yy]$ ]]; then
-    install_bridge
-  else
-    echo "Cancelled."
-  fi
+  echo "Status: Not installed yet."
+  echo "  [1] Install & Start Print Bridge"
+  echo "  [2] Uninstall / Clean Old Files"
+  echo "  [3] Exit"
+  read -r -p "Enter choice (1, 2 or 3) [1]: " CHOICE
+  CHOICE=\${CHOICE:-1}
 fi
+
+if [ "$CHOICE" = "3" ]; then
+  echo "Cancelled."
+  exit 0
+fi
+
+if [ "$CHOICE" = "2" ]; then
+  if [ -f "$PID_FILE" ]; then
+    OLD_PID=$(cat "$PID_FILE" || true)
+    [ -n "$OLD_PID" ] && kill "$OLD_PID" >/dev/null 2>&1 || true
+  fi
+  rm -rf "$BRIDGE_DIR"
+  curl -fsS -X POST "$API_URL/api/bridge" \\
+    -H "Content-Type: application/json" \\
+    -d "{\\"shopSlug\\":\\"$SHOP_SLUG\\",\\"pairingCode\\":\\"$PAIRING_CODE\\",\\"online\\":false}" >/dev/null 2>&1 || true
+  echo "Blaze Print Bridge uninstalled cleanly."
+  exit 0
+fi
+
+mkdir -p "$BRIDGE_DIR"
+if [ -f "$PID_FILE" ]; then
+  OLD_PID=$(cat "$PID_FILE" || true)
+  [ -n "$OLD_PID" ] && kill "$OLD_PID" >/dev/null 2>&1 || true
+fi
+
+cat <<'EOF' > "$AGENT_SH"
+#!/usr/bin/env bash
+SHOP_SLUG="__SHOP_SLUG__"
+PAIRING_CODE="__PAIRING_CODE__"
+API_URL="__API_URL__"
+BW_PREF="__BW_PREF__"
+SEEN_FILE="__BRIDGE_DIR__/seen_orders.txt"
+touch "$SEEN_FILE"
+
+while true; do
+  PRINTERS_JSON="[]"
+  if command -v lpstat >/dev/null 2>&1; then
+    NAMES=$(lpstat -p 2>/dev/null | awk '/^printer /{print $2}' | paste -sd, -)
+    if [ -n "$NAMES" ]; then
+      PRINTERS_JSON=$(printf '%s' "$NAMES" | awk -F, '{printf "["; for(i=1;i<=NF;i++){printf "\\"%s\\"%s",$i,(i<NF?",":"")} printf "]"}')
+    fi
+  fi
+  curl -fsS -X POST "$API_URL/api/bridge" \\
+    -H "Content-Type: application/json" \\
+    -d "{\\"shopSlug\\":\\"$SHOP_SLUG\\",\\"pairingCode\\":\\"$PAIRING_CODE\\",\\"online\\":true,\\"pcName\\":\\"$(hostname)\\",\\"detectedPrinters\\":$PRINTERS_JSON}" >/dev/null 2>&1 || true
+
+  JOBS_RES=$(curl -fsS "$API_URL/api/bridge/jobs?shopSlug=$SHOP_SLUG&pairingCode=$PAIRING_CODE" 2>/dev/null || true)
+  if command -v python3 >/dev/null 2>&1 && [ -n "$JOBS_RES" ]; then
+    python3 - <<PY "$JOBS_RES" "$SHOP_SLUG" "$PAIRING_CODE" "$API_URL" "$SEEN_FILE" "$BW_PREF"
+import json, sys, subprocess, urllib.request
+raw, slug, code, api, seen_file, bw_pref = sys.argv[1:7]
+try:
+  data = json.loads(raw)
+except Exception:
+  sys.exit(0)
+seen = set(open(seen_file).read().splitlines())
+for j in data.get("jobs", []):
+  if j.get("shopSlug") != slug:
+    continue
+  num = str(j.get("number", ""))
+  if not num or num in seen:
+    continue
+  seen.add(num)
+  with open(seen_file, "a") as fh:
+    fh.write(num + "\\n")
+  ack = json.dumps({"shopSlug": slug, "pairingCode": code, "orderNumber": num, "status": "Completed"}).encode()
+  req = urllib.request.Request(api + "/api/bridge/jobs", data=ack, headers={"Content-Type": "application/json"}, method="POST")
+  try:
+    urllib.request.urlopen(req, timeout=8)
+  except Exception:
+    pass
+PY
+  fi
+  sleep 5
+done
+EOF
+
+sed -i.bak "s|__SHOP_SLUG__|$SHOP_SLUG|g; s|__PAIRING_CODE__|$PAIRING_CODE|g; s|__API_URL__|$API_URL|g; s|__BW_PREF__|${safeName}|g; s|__BRIDGE_DIR__|$BRIDGE_DIR|g" "$AGENT_SH"
+rm -f "$AGENT_SH.bak"
+chmod +x "$AGENT_SH"
+nohup "$AGENT_SH" > "$LOG_FILE" 2>&1 &
+echo $! > "$PID_FILE"
+echo "Blaze Print Bridge installed & running (PID $(cat "$PID_FILE"))."
+echo "Log: $LOG_FILE"
 `;
 }

@@ -5,6 +5,8 @@ import {
   buildSessionCookieHeader,
   getSeedPlatformState,
   getSessionFromRequest,
+  looksLikePhone,
+  normalizePhoneDigits,
   normalizePlatformState,
   signSessionToken,
   timingSafeEqualStr,
@@ -34,12 +36,17 @@ export async function GET(req: Request) {
 
 export async function POST(req: Request) {
   try {
-    const body = (await req.json()) as { email?: string; password?: string };
-    const email = (body.email || "").trim().toLowerCase();
+    const body = (await req.json()) as { email?: string; username?: string; password?: string };
+    const rawIdentifier = (body.email || body.username || "").trim();
+    const email = rawIdentifier.toLowerCase();
+    const phoneDigits = looksLikePhone(rawIdentifier) ? normalizePhoneDigits(rawIdentifier) : "";
     const password = body.password || "";
 
-    if (!email || !password) {
-      return NextResponse.json({ ok: false, error: "Email and password are required." }, { status: 400 });
+    if (!rawIdentifier || !password) {
+      return NextResponse.json(
+        { ok: false, error: "Username (email or phone) and password are required." },
+        { status: 400 }
+      );
     }
 
     let currentState = getSeedPlatformState();
@@ -69,17 +76,28 @@ export async function POST(req: Request) {
       );
     }
 
-    const matchedShop = currentState.shops.find(
-      (s) => s.adminEmail && s.adminEmail.toLowerCase() === email && timingSafeEqualStr(password, s.adminPass || "")
-    );
+    const matchedShop = currentState.shops.find((s) => {
+      const emailMatch = Boolean(s.adminEmail && s.adminEmail.trim().toLowerCase() === email);
+      const shopPhoneDigits = normalizePhoneDigits(s.loginPhone || s.phone);
+      const phoneMatch = Boolean(phoneDigits && shopPhoneDigits && phoneDigits === shopPhoneDigits);
+      if (!emailMatch && !phoneMatch) return false;
+      return timingSafeEqualStr(password, s.adminPass || "");
+    });
+
     if (matchedShop) {
       const token = signSessionToken({
         role: "shop",
         shopSlug: matchedShop.slug,
-        email: matchedShop.adminEmail,
+        email: matchedShop.adminEmail || rawIdentifier,
       });
       return NextResponse.json(
-        { ok: true, role: "shop", shopSlug: matchedShop.slug, email: matchedShop.adminEmail },
+        {
+          ok: true,
+          role: "shop",
+          shopSlug: matchedShop.slug,
+          shopName: matchedShop.name,
+          email: matchedShop.adminEmail || rawIdentifier,
+        },
         {
           headers: {
             "Set-Cookie": buildSessionCookieHeader(token),
@@ -89,7 +107,7 @@ export async function POST(req: Request) {
       );
     }
 
-    return NextResponse.json({ ok: false, error: "Invalid email/username or password." }, { status: 401 });
+    return NextResponse.json({ ok: false, error: "Invalid email/phone or password." }, { status: 401 });
   } catch (err) {
     const msg = err instanceof Error ? err.message : "Authentication failed";
     return NextResponse.json({ ok: false, error: msg }, { status: 500 });

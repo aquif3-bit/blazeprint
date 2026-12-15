@@ -3,6 +3,8 @@ import { ensureDatabaseSchema, getDbPool } from "@/lib/db";
 import {
   getSeedPlatformState,
   getSessionFromRequest,
+  looksLikePhone,
+  normalizePhoneDigits,
   normalizePlatformState,
   sanitizeStateForSession,
   type PlatformState,
@@ -18,13 +20,14 @@ async function syncShopsTable(pool: NonNullable<ReturnType<typeof getDbPool>>, s
     await pool.query(
       `
       insert into public.shops (
-        name, slug, logo_url, welcome_title, welcome_message, phone, email, address, city, lat, lng,
-        status, upi_id, custom_qr_url, bridge_online, pairing_code, detected_printers
+        name, slug, logo_url, description, welcome_title, welcome_message, phone, email, address, city, lat, lng,
+        operating_hours, status, upi_id, custom_qr_url, bridge_online, pairing_code, detected_printers
       )
-      values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17::jsonb)
+      values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19::jsonb)
       on conflict (slug) do update
       set name = excluded.name,
           logo_url = excluded.logo_url,
+          description = excluded.description,
           welcome_title = excluded.welcome_title,
           welcome_message = excluded.welcome_message,
           phone = excluded.phone,
@@ -33,6 +36,7 @@ async function syncShopsTable(pool: NonNullable<ReturnType<typeof getDbPool>>, s
           city = excluded.city,
           lat = excluded.lat,
           lng = excluded.lng,
+          operating_hours = excluded.operating_hours,
           status = excluded.status,
           upi_id = excluded.upi_id,
           custom_qr_url = excluded.custom_qr_url,
@@ -45,14 +49,16 @@ async function syncShopsTable(pool: NonNullable<ReturnType<typeof getDbPool>>, s
         shop.name,
         shop.slug,
         shop.customLogoUrl ?? null,
+        shop.description || null,
         shop.name,
         shop.welcome ?? `Welcome to ${shop.name}! Upload documents and print via QR.`,
-        shop.phone ?? null,
+        shop.phone || null,
         shop.adminEmail ?? null,
-        shop.address ?? null,
-        shop.city ?? null,
+        shop.address || null,
+        shop.city || null,
         typeof shop.lat === "number" ? shop.lat : null,
         typeof shop.lng === "number" ? shop.lng : null,
+        shop.timings || null,
         safeStatus,
         shop.upiId ?? null,
         shop.customQrUrl ?? null,
@@ -169,7 +175,6 @@ export async function POST(req: Request) {
     let nextState: PlatformState;
 
     if (session.role === "master") {
-      // Preserve stored passwords if client leaves password input blank ("")
       const existingBySlug = new Map(current.shops.map((s) => [s.slug, s]));
       const pendingBySlug = new Map(
         current.pendingShops.map((p) => [String(p.slug || ""), p as Record<string, unknown>])
@@ -181,11 +186,26 @@ export async function POST(req: Request) {
           s.adminPass && s.adminPass.trim()
             ? s.adminPass
             : prev?.adminPass || (typeof prevPend?.pass === "string" && prevPend.pass) || "BlazeShop#2026";
+        const resolvedPhone =
+          s.phone !== undefined ? s.phone : prev?.phone ?? (typeof prevPend?.phone === "string" ? prevPend.phone : "");
         return {
           ...prev,
           ...s,
+          phone: resolvedPhone,
+          loginPhone:
+            s.loginPhone ||
+            (looksLikePhone(s.adminEmail) ? normalizePhoneDigits(s.adminEmail) : "") ||
+            (resolvedPhone ? normalizePhoneDigits(resolvedPhone) : prev?.loginPhone || ""),
+          timings: s.timings ?? prev?.timings ?? (typeof prevPend?.timings === "string" ? prevPend.timings : ""),
+          description:
+            s.description ?? prev?.description ?? (typeof prevPend?.description === "string" ? prevPend.description : ""),
+          photoUrl:
+            s.photoUrl !== undefined
+              ? s.photoUrl
+              : prev?.photoUrl ?? (typeof prevPend?.photoUrl === "string" ? prevPend.photoUrl : null),
           adminPass: resolvedPass,
-          pairingCode: s.pairingCode || prev?.pairingCode || (typeof prevPend?.pairingCode === "string" ? prevPend.pairingCode : undefined),
+          pairingCode:
+            s.pairingCode || prev?.pairingCode || (typeof prevPend?.pairingCode === "string" ? prevPend.pairingCode : undefined),
         };
       });
 
@@ -218,22 +238,45 @@ export async function POST(req: Request) {
         auditLogs: Array.isArray(incoming.auditLogs) ? incoming.auditLogs : current.auditLogs,
       });
     } else {
-      // Shop admin can ONLY update their own shop's operational/branding settings
       const targetSlug = session.shopSlug;
       const incomingShop = incoming.shops.find((s) => s.slug === targetSlug);
       if (!targetSlug || !incomingShop) {
         return NextResponse.json({ ok: false, error: "Forbidden: cannot edit other stores." }, { status: 403 });
       }
+
+      // Guard against duplicate login credentials across different stores
+      const nextAdminEmail = (incomingShop.adminEmail || "").trim().toLowerCase();
+      if (
+        nextAdminEmail &&
+        (nextAdminEmail === current.platform.masterEmail.toLowerCase() ||
+          current.shops.some((other) => other.slug !== targetSlug && other.adminEmail?.toLowerCase() === nextAdminEmail))
+      ) {
+        return NextResponse.json(
+          { ok: false, error: "This login username is already assigned to another store." },
+          { status: 409 }
+        );
+      }
+
       const nextShops = current.shops.map((prev) => {
         if (prev.slug !== targetSlug) return prev;
+        const resolvedPhone = incomingShop.phone !== undefined ? incomingShop.phone : prev.phone;
+        const resolvedAdmin = incomingShop.adminEmail || prev.adminEmail;
         return {
           ...prev,
           name: incomingShop.name || prev.name,
-          address: incomingShop.address ?? prev.address,
+          address: incomingShop.address !== undefined ? incomingShop.address : prev.address,
           city: incomingShop.city ?? prev.city,
           lat: typeof incomingShop.lat === "number" ? incomingShop.lat : incomingShop.lat === null ? null : prev.lat,
           lng: typeof incomingShop.lng === "number" ? incomingShop.lng : incomingShop.lng === null ? null : prev.lng,
-          phone: incomingShop.phone ?? prev.phone,
+          phone: resolvedPhone,
+          loginPhone: looksLikePhone(resolvedAdmin)
+            ? normalizePhoneDigits(resolvedAdmin)
+            : resolvedPhone
+            ? normalizePhoneDigits(resolvedPhone)
+            : prev.loginPhone || "",
+          timings: incomingShop.timings !== undefined ? incomingShop.timings : prev.timings,
+          description: incomingShop.description !== undefined ? incomingShop.description : prev.description,
+          photoUrl: incomingShop.photoUrl !== undefined ? incomingShop.photoUrl : prev.photoUrl,
           welcome: incomingShop.welcome ?? prev.welcome,
           upiId: incomingShop.upiId || prev.upiId,
           customQrUrl: incomingShop.customQrUrl !== undefined ? incomingShop.customQrUrl : prev.customQrUrl,
@@ -251,7 +294,7 @@ export async function POST(req: Request) {
           inventory: incomingShop.inventory || prev.inventory,
           rates: prev.access.canEditPricing ? incomingShop.rates || prev.rates : prev.rates,
           coupons: Array.isArray(incomingShop.coupons) ? incomingShop.coupons : prev.coupons,
-          adminEmail: incomingShop.adminEmail || prev.adminEmail,
+          adminEmail: resolvedAdmin,
           adminPass:
             incomingShop.adminPass && incomingShop.adminPass.trim()
               ? incomingShop.adminPass
@@ -272,8 +315,8 @@ export async function POST(req: Request) {
       nextState = {
         ...current,
         shops: nextShops,
-        orders: [...shopOrders, ...otherOrders].slice(0, 200),
-        transactions: [...shopTx, ...otherTx].slice(0, 300),
+        orders: [...shopOrders, ...otherOrders].slice(0, 400),
+        transactions: [...shopTx, ...otherTx].slice(0, 500),
       };
     }
 

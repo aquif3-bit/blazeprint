@@ -45,6 +45,15 @@ export async function ensureDatabaseSchema(pool: Pool): Promise<void> {
       updated_at timestamptz not null default now()
     );
 
+    create table if not exists public.blaze_store_presence (
+      shop_slug text not null,
+      viewer_id text not null,
+      stage text not null default 'viewing',
+      file_count integer not null default 0,
+      updated_at timestamptz not null default now(),
+      primary key (shop_slug, viewer_id)
+    );
+
     create table if not exists public.shops (
       id uuid primary key default gen_random_uuid(),
       name text not null,
@@ -59,7 +68,7 @@ export async function ensureDatabaseSchema(pool: Pool): Promise<void> {
       city text,
       lat double precision,
       lng double precision,
-      operating_hours text default '9:00 AM - 9:00 PM',
+      operating_hours text default '',
       status text not null default 'active',
       currency text not null default 'INR',
       timezone text not null default 'Asia/Kolkata',
@@ -81,6 +90,8 @@ export async function ensureDatabaseSchema(pool: Pool): Promise<void> {
       add column if not exists city text,
       add column if not exists lat double precision,
       add column if not exists lng double precision,
+      add column if not exists description text,
+      add column if not exists operating_hours text default '',
       add column if not exists bridge_online boolean not null default false,
       add column if not exists pairing_code text,
       add column if not exists detected_printers jsonb not null default '[]'::jsonb,
