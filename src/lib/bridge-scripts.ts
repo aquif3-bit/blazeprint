@@ -306,7 +306,7 @@ $deskDir = [Environment]::GetFolderPath('Desktop')
 $dashUrl = ($env:BP_API + "/admin?store=" + $env:BP_SLUG)
 $urlShortcut = Join-Path $deskDir ($safeDeskTitle + " - Live Dashboard.url")
 try {
-  $urlContent = "[InternetShortcut]`r`nURL=" + $dashUrl + "`r`nIconIndex=0"
+  $urlContent = "[InternetShortcut]" + [Environment]::NewLine + "URL=" + $dashUrl + [Environment]::NewLine + "IconIndex=0"
   [System.IO.File]::WriteAllText($urlShortcut, $urlContent, [System.Text.Encoding]::UTF8)
 } catch {}
 
