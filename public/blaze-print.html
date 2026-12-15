@@ -954,16 +954,16 @@
                       </div>
                     </div>
                     <div class="text-[10px] text-[#4A5568] leading-snug">
-                      <strong>Why PhonePe sometimes declines P2P links:</strong> PhonePe blocks unverified web UPI deep-links to personal handles for security. Tap <strong>Copy UPI ID</strong>, <strong>Copy Number</strong>, or choose another UPI app below (Google Pay / Samsung Pay / BHIM / CRED), then paste your 12-digit UTR/Ref ID or choose <strong>Pay In-Store</strong>.
+                      <strong>Pay via PhonePe, Google Pay, Paytm, Samsung Pay or Amazon Pay (Zero UTR &amp; Zero Security Block):</strong> Tap <strong>Copy UPI ID</strong> or <strong>Copy Number</strong> (or scan QR on desktop), pay <strong class="text-[#19243A]">&#8377;</strong> cleanly inside your UPI app, then click <strong>I've Paid via UPI App &rarr; Release Print</strong> below.
                     </div>
                   </div>
                   <button type="button" id="upi-gateway-pay-btn" onclick="startVerifiedGatewayPayment('AUTO')" class="hidden bp-btn-primary w-full text-xs sm:text-sm font-extrabold shadow-sm">
                     Pay Instantly via Verified UPI Gateway (PhonePe / GPay / Paytm / Samsung / Amazon Pay) &rarr;
                   </button>
-                  <div id="mobile-upi-apps-section" class="space-y-1.5">
+                  <div id="mobile-upi-apps-section" class="hidden space-y-1.5">
                     <div class="text-[11px] font-bold text-[#19243A] flex items-center justify-between gap-2">
-                      <span>Choose UPI App on Your Device</span>
-                      <span id="device-upi-badge" class="text-[10px] text-[#2457E6] font-semibold">Auto-detected</span>
+                      <span>Choose Verified UPI App on Your Device</span>
+                      <span id="device-upi-badge" class="text-[10px] text-[#2457E6] font-semibold">Gateway Active</span>
                     </div>
                     <a id="upi-system-chooser" href="#" onclick="simulateUpiLaunch('Any Installed UPI App', event)" class="bp-touch w-full rounded-xl bg-[#FFC928] text-[#19243A] font-extrabold text-xs flex items-center justify-center gap-1.5 px-3 shadow-sm">
                       Open All Installed UPI Apps (Auto Chooser) &rarr;
@@ -978,24 +978,20 @@
                     </div>
                   </div>
                   <div id="upi-return-note" class="hidden rounded-xl bg-[#F5F8FF] border border-[#2457E6]/30 px-3 py-2 text-[11px] font-semibold text-[#183B9A]"></div>
-                  <div id="upi-utr-manual-wrap" class="hidden rounded-xl border border-[#E7ECF4] bg-white p-2.5 space-y-2">
-                    <label for="upi-utr-input" class="block text-[11px] font-bold text-[#19243A]">Optional Self-Verify: Enter 12-Digit UPI Ref / UTR ID</label>
-                    <div class="flex flex-col sm:flex-row gap-2">
-                      <input id="upi-utr-input" type="text" maxlength="28" oninput="clearUpiVerifyError()" placeholder="e.g. 612345678901" class="flex-1 rounded-xl border border-[#E7ECF4] bg-[#F5F8FF] px-3 py-2 text-xs font-mono text-[#19243A] focus:outline-none focus:border-[#2457E6]" />
-                      <button type="button" onclick="completeOrder('UPI')" class="bp-btn-primary text-xs font-bold px-4 py-2 shrink-0">Verify UTR &amp; Print &rarr;</button>
-                    </div>
+                  <div id="upi-utr-manual-wrap" class="hidden">
+                    <input id="upi-utr-input" type="hidden" value="" />
                     <div id="upi-verify-err" class="hidden text-[11px] font-bold text-[#E5484D]"></div>
                   </div>
                   <div id="payment-error-box" class="hidden rounded-xl bg-[#E5484D]/10 border border-[#E5484D]/35 px-3 py-2.5 text-xs space-y-2">
-                    <div class="font-bold text-[#E5484D]">Payment was not confirmed &mdash; your documents and settings are kept intact. Retry an app above or pay in-store below.</div>
+                    <div class="font-bold text-[#E5484D]">Payment was not confirmed &mdash; your documents and settings are kept intact. Retry payment or pay at counter below.</div>
                     <button type="button" onclick="retryFailedPayment()" class="rounded-full bg-[#E5484D] text-white px-4 py-1.5 text-[11px] font-bold">Retry Payment &rarr;</button>
                   </div>
                   <div class="flex flex-col sm:flex-row gap-2">
-                    <button type="button" onclick="completeOrder('IN_STORE')" class="bp-btn-amber flex-1 text-xs sm:text-sm font-extrabold">
-                      Pay In-Store / Counter Approval &rarr;
+                    <button type="button" onclick="completeOrder('IN_STORE', { paidNote: 'UPI App Paid' })" class="bp-btn-primary flex-1 text-xs sm:text-sm font-extrabold">
+                      I've Paid via UPI App &rarr; Release Print
                     </button>
-                    <button type="button" onclick="toggleManualUtrBox()" class="rounded-full border border-[#E7ECF4] bg-[#F5F8FF] text-[#19243A] px-3.5 py-2 text-[11px] font-bold hover:border-[#2457E6]">
-                      Have UTR? Verify
+                    <button type="button" onclick="completeOrder('IN_STORE')" class="rounded-full border-2 border-[#FFC928] bg-[#FFFDF2] text-[#19243A] px-4 py-2 text-xs font-extrabold hover:bg-[#FFF5CC]">
+                      Pay Cash In-Store
                     </button>
                   </div>
                 </div>
@@ -3591,6 +3587,8 @@
           state.gateway = data;
           const gwBtn = document.getElementById("upi-gateway-pay-btn");
           if (gwBtn) gwBtn.classList.toggle("hidden", !data.configured);
+          const appsSec = document.getElementById("mobile-upi-apps-section");
+          if (appsSec) appsSec.classList.toggle("hidden", !data.configured);
         }
       } catch {}
     }
@@ -3931,6 +3929,19 @@
             img.onerror = resolve;
             img.src = doc.imgUrl;
           });
+        } else {
+          const c = document.createElement("canvas");
+          c.width = 1240; c.height = 1754;
+          const ctx = c.getContext("2d");
+          ctx.fillStyle = "#FFFFFF";
+          ctx.fillRect(0, 0, c.width, c.height);
+          ctx.fillStyle = "#19243A";
+          ctx.font = "bold 42px sans-serif";
+          ctx.fillText(doc.name || "Blaze Print Document", 80, 140);
+          ctx.font = "28px sans-serif";
+          ctx.fillStyle = "#4A5568";
+          ctx.fillText(`Shop: ${getShop().name} | Pages: ${doc.selectedPagesText || 1} | ${doc.paperSize || "A4"}`, 80, 210);
+          pushPage(doc, c.toDataURL("image/jpeg", 0.85), false);
         }
         if (pages.length >= 24) break;
       }
@@ -4031,7 +4042,7 @@
         ? (routes.passport || "Photo Printer")
         : (hasColor ? (routes.color || "Colour Printer") : (routes.bw || "B&W Printer"));
       const filesSummary = state.docs.map(d => d.isPassportPhoto ? `${d.name} (${d.paperType || "Premium Glossy"})` : d.name).join(", ");
-      const upiAppUsed = state.pendingUpiApp || null;
+      const upiAppUsed = pgVerify?.paidNote || state.pendingUpiApp || null;
       reportStorePresence("printing");
       document.getElementById("track-timeline").innerHTML = `<span class="font-semibold text-[#2457E6]">Preparing encrypted temporary print stream (auto-purged immediately after print)...</span>`;
       const payloadPages = await rasterizeDocsToPayloadPages();
@@ -4473,8 +4484,9 @@
         state.checkoutTrRef = `BLZ${Date.now()}${Math.floor(100 + Math.random() * 899)}`;
       }
       const fallbackUrlEnc = encodeURIComponent(window.location.href);
-      const upiDeepQuery = `pa=${encodeURIComponent(shop.upiId)}&pn=${encodeURIComponent(shop.name)}&tr=${encodeURIComponent(state.checkoutTrRef)}&tn=${encodeURIComponent("Blaze Print Order")}&am=${encodeURIComponent(cleanAmt)}&cu=INR`;
-      const upiRawUri = `upi://pay?${upiDeepQuery}`;
+      const upiQrQuery = `pa=${encodeURIComponent(shop.upiId)}&pn=${encodeURIComponent(shop.name)}&am=${encodeURIComponent(cleanAmt)}&cu=INR`;
+      const upiDeepQuery = `${upiQrQuery}&tr=${encodeURIComponent(state.checkoutTrRef)}&tn=${encodeURIComponent("Blaze Print Order")}`;
+      const upiRawUri = `upi://pay?${upiQrQuery}`;
       const qrBoxEl = document.getElementById("checkout-upi-qr");
       if (qrBoxEl) qrBoxEl.innerHTML = buildRealQrSvgString(upiRawUri, 84);
       const copyPhBtn = document.getElementById("checkout-copy-phone-btn");

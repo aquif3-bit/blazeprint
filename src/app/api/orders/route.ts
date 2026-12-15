@@ -5,6 +5,7 @@ import { createSupabaseAdminClient } from "@/lib/supabase/server";
 import { getSeedPlatformState, normalizePlatformState } from "@/lib/auth";
 import { calculateOrderPricing, type DocumentPrintSpec } from "@/lib/pricing";
 import { verifyPhonePeTransactionStatus, verifyRazorpaySignature } from "@/lib/payment-gateway";
+import { isVirtualPrinterName, pickPreferredHardwarePrinter } from "@/lib/printer-utils";
 
 export const dynamic = "force-dynamic";
 
@@ -189,6 +190,10 @@ export async function POST(req: Request) {
         existing.lastRetriedAt = new Date().toISOString();
         existing.errorReason = body.reason ? body.reason.slice(0, 180) : "";
         existing.status = "Queued -> Printing";
+        if (isVirtualPrinterName(existing.targetPrinter)) {
+          const hw = pickPreferredHardwarePrinter(shop.detectedPrinters || []);
+          if (hw && !isVirtualPrinterName(hw)) existing.targetPrinter = hw;
+        }
 
         const retryTx = {
           txRef: `TXN-RETRY-${crypto.randomInt(1000, 9999)}`,
@@ -231,6 +236,10 @@ export async function POST(req: Request) {
           return NextResponse.json({ ok: false, error: "Order not found." }, { status: 404 });
         }
         existing.status = "Queued -> Printing";
+        if (isVirtualPrinterName(existing.targetPrinter)) {
+          const hw = pickPreferredHardwarePrinter(shop.detectedPrinters || []);
+          if (hw && !isVirtualPrinterName(hw)) existing.targetPrinter = hw;
+        }
         const matchTx = current.transactions.find((t) => t.orderNumber === existing.number && t.shopSlug === shop.slug);
         if (matchTx) {
           matchTx.status = "Paid · Approved In-Store";
@@ -368,18 +377,25 @@ export async function POST(req: Request) {
       const orderNum = `BLZ-2026-000${101 + current.orders.length}`;
       const routes = shop.printerRoutes || { bw: "", color: "", passport: "" };
       const detected = shop.detectedPrinters || [];
-      const routeFallback = hasPassport
+      const hwFallback = pickPreferredHardwarePrinter(detected);
+      const rawRouteFallback = hasPassport
         ? routes.passport || routes.color || routes.bw || detected[0] || "Photo Printer"
         : body.hasColor
         ? routes.color || routes.bw || detected[0] || "Colour Printer"
         : routes.bw || routes.color || detected[0] || "B&W Printer";
+      const routeFallback =
+        isVirtualPrinterName(rawRouteFallback) && hwFallback && !isVirtualPrinterName(hwFallback)
+          ? hwFallback
+          : rawRouteFallback;
 
       const requestedPrinter = (body.targetPrinter || "").trim();
       const allowedPrinters = [routes.bw, routes.color, routes.passport, ...detected]
         .map((p) => (p || "").trim())
         .filter(Boolean);
       const targetPrinter =
-        requestedPrinter && allowedPrinters.includes(requestedPrinter)
+        requestedPrinter &&
+        allowedPrinters.includes(requestedPrinter) &&
+        !(isVirtualPrinterName(requestedPrinter) && hwFallback && !isVirtualPrinterName(hwFallback))
           ? requestedPrinter
           : routeFallback;
 

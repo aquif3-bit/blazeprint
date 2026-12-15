@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { ensureDatabaseSchema, getDbPool } from "@/lib/db";
 import { getSeedPlatformState, normalizePlatformState, timingSafeEqualStr } from "@/lib/auth";
+import { isVirtualPrinterName, pickPreferredHardwarePrinter } from "@/lib/printer-utils";
 
 export const dynamic = "force-dynamic";
 
@@ -69,10 +70,16 @@ export async function POST(req: Request) {
       ).slice(0, 30);
       shop.detectedPrinters = cleanPrinters;
       if (cleanPrinters.length > 0) {
+        const hwDefault = pickPreferredHardwarePrinter(cleanPrinters, body.printerRoutes?.bw);
+        const pickRoute = (cur?: string, reqRoute?: string) => {
+          const r = String(cur || reqRoute || "").trim();
+          if (r && !isVirtualPrinterName(r) && cleanPrinters.includes(r)) return r;
+          return hwDefault || cleanPrinters[0];
+        };
         shop.printerRoutes = {
-          bw: shop.printerRoutes.bw || body.printerRoutes?.bw || cleanPrinters[0],
-          color: shop.printerRoutes.color || body.printerRoutes?.color || cleanPrinters[0],
-          passport: shop.printerRoutes.passport || body.printerRoutes?.passport || cleanPrinters[0],
+          bw: pickRoute(shop.printerRoutes?.bw, body.printerRoutes?.bw),
+          color: pickRoute(shop.printerRoutes?.color, body.printerRoutes?.color),
+          passport: pickRoute(shop.printerRoutes?.passport, body.printerRoutes?.passport),
         };
       }
     } else if (body.status === "uninstalled") {

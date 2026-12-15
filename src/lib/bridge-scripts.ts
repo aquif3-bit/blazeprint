@@ -140,6 +140,7 @@ function Send-BridgeHeartbeat($onlineFlag, $printers, $bwName, $colorName, $pass
 function Print-ImageToWindowsSpooler($imgPath, $printerName, $isColor, $isLandscape, $copies) {
   Add-Type -AssemblyName System.Drawing
   $doc = New-Object System.Drawing.Printing.PrintDocument
+  $doc.PrintController = New-Object System.Drawing.Printing.StandardPrintController
   if ($printerName) { $doc.PrinterSettings.PrinterName = $printerName }
   $doc.PrinterSettings.Copies = [int]([Math]::Max(1, $copies))
   $doc.DefaultPageSettings.Color = [bool]$isColor
@@ -165,24 +166,39 @@ function Print-ImageToWindowsSpooler($imgPath, $printerName, $isColor, $isLandsc
   }
 }
 
+function Test-IsVirtualPrinter($name) {
+  if ([string]::IsNullOrWhiteSpace($name)) { return $true }
+  return ($name -match '(?i)(onenote|microsoft xps|xps document|microsoft print to pdf|\\bfax\\b|adobe pdf|cutepdf|foxit|dopdf|pdfcreator|send to onenote)')
+}
+
+function Get-PreferredPhysicalPrinter($printers, $preferred) {
+  if ($preferred -and -not (Test-IsVirtualPrinter $preferred) -and ($printers.Count -eq 0 -or ($printers -contains $preferred))) {
+    return $preferred
+  }
+  $phys = @($printers | Where-Object { -not (Test-IsVirtualPrinter $_) })
+  if ($phys.Count -gt 0) {
+    $local = @($phys | Where-Object { -not $_.StartsWith("\\") })
+    if ($local.Count -gt 0) { return $local[0] }
+    return $phys[0]
+  }
+  if ($printers.Count -gt 0) { return $printers[0] }
+  return [string]$preferred
+}
+
 function Dispatch-JobToPrinter($job, $bwName, $colorName, $passportName) {
   if ([string]$job.shopSlug -ne $ShopSlug) { return $false }
+  $all = Get-InstalledPrintersList
   $target = [string]$job.targetPrinter
   if ([string]::IsNullOrWhiteSpace($target)) {
     if ($job.isPassportPhoto) { $target = $passportName } else { $target = $bwName }
   }
-  $all = Get-InstalledPrintersList
-  if ($all.Count -gt 0 -and ($all -notcontains $target)) {
-    $fallback = $all[0]
-    if ($job.isPassportPhoto -and $passportName -and ($all -contains $passportName)) { $fallback = $passportName }
-    elseif ($bwName -and ($all -contains $bwName)) { $fallback = $bwName }
-    $target = $fallback
-  }
+  $target = Get-PreferredPhysicalPrinter $all $target
   $summary = ("Blaze Print Order #" + $job.number + " | Shop: " + $ShopSlug + " | Items: " + $job.files + " | Printer: " + $target)
   Write-BridgeLog ("DISPATCH " + $summary)
   try {
     $pages = $job.payloadPages
     if ($null -ne $pages -and $pages.Count -gt 0) {
+      $printedCount = 0
       $idx = 0
       foreach ($pg in $pages) {
         $idx++
@@ -196,14 +212,17 @@ function Dispatch-JobToPrinter($job, $bwName, $colorName, $passportName) {
             $isLand = ([string]$pg.orientation -eq "landscape")
             $cp = if ($job.copiesCount) { [int]$job.copiesCount } else { 1 }
             Print-ImageToWindowsSpooler $imgTmp $target $isClr $isLand $cp
+            $printedCount++
           } finally {
             Remove-Item -Path $imgTmp -Force -ErrorAction SilentlyContinue
           }
         }
       }
-      return $true
+      Write-BridgeLog ("SPOOLED PAGES: " + $printedCount + " -> " + $target)
+      return ($printedCount -gt 0)
     }
-    return $true
+    Write-BridgeLog ("NO PAYLOAD PAGES FOR ORDER #" + $job.number)
+    return $false
   } catch {
     Write-BridgeLog ("PRINT ERROR: " + $_.Exception.Message)
     return $false
@@ -211,10 +230,10 @@ function Dispatch-JobToPrinter($job, $bwName, $colorName, $passportName) {
 }
 
 $printers = Get-InstalledPrintersList
-$defaultP = if ($printers.Count -gt 0) { $printers[0] } else { "" }
-$bwP = if ($PrefBw) { $PrefBw } else { $defaultP }
-$colorP = if ($PrefColor) { $PrefColor } else { $defaultP }
-$passportP = if ($PrefPassport) { $PrefPassport } else { $defaultP }
+$defaultP = Get-PreferredPhysicalPrinter $printers ""
+$bwP = Get-PreferredPhysicalPrinter $printers $PrefBw
+$colorP = Get-PreferredPhysicalPrinter $printers $PrefColor
+$passportP = Get-PreferredPhysicalPrinter $printers $PrefPassport
 
 Send-BridgeHeartbeat $true $printers $bwP $colorP $passportP | Out-Null
 Write-BridgeLog ("Bridge started for " + $ShopSlug + " on " + $env:COMPUTERNAME + " | Printers: " + ($printers -join ", "))
