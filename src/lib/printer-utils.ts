@@ -1,6 +1,6 @@
 const VIRTUAL_PRINTER_RE = /(onenote|microsoft xps|xps document|microsoft print to pdf|\bfax\b|adobe pdf|cutepdf|foxit|dopdf|pdfcreator|send to onenote)/i;
 
-export function isVirtualPrinterName(name: string | null | undefined): boolean {
+export function isVirtualPrinterName(name: unknown): boolean {
   const clean = String(name || "").trim();
   if (!clean) return true;
   return VIRTUAL_PRINTER_RE.test(clean);
