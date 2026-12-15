@@ -978,21 +978,24 @@
                     </div>
                   </div>
                   <div id="upi-return-note" class="hidden rounded-xl bg-[#F5F8FF] border border-[#2457E6]/30 px-3 py-2 text-[11px] font-semibold text-[#183B9A]"></div>
-                  <div class="rounded-xl border border-[#E7ECF4] bg-white p-2.5 space-y-1.5">
-                    <label for="upi-utr-input" class="block text-[11px] font-bold text-[#19243A]">UPI Transaction / UTR Reference ID <span class="text-[#E5484D]">*</span></label>
-                    <input id="upi-utr-input" type="text" maxlength="28" oninput="clearUpiVerifyError()" placeholder="Enter 12-digit UTR / Ref ID after paying (e.g. 612345678901)" class="w-full rounded-xl border border-[#E7ECF4] bg-[#F5F8FF] px-3 py-2 text-xs font-mono text-[#19243A] focus:outline-none focus:border-[#2457E6]" />
+                  <div id="upi-utr-manual-wrap" class="hidden rounded-xl border border-[#E7ECF4] bg-white p-2.5 space-y-2">
+                    <label for="upi-utr-input" class="block text-[11px] font-bold text-[#19243A]">Optional Self-Verify: Enter 12-Digit UPI Ref / UTR ID</label>
+                    <div class="flex flex-col sm:flex-row gap-2">
+                      <input id="upi-utr-input" type="text" maxlength="28" oninput="clearUpiVerifyError()" placeholder="e.g. 612345678901" class="flex-1 rounded-xl border border-[#E7ECF4] bg-[#F5F8FF] px-3 py-2 text-xs font-mono text-[#19243A] focus:outline-none focus:border-[#2457E6]" />
+                      <button type="button" onclick="completeOrder('UPI')" class="bp-btn-primary text-xs font-bold px-4 py-2 shrink-0">Verify UTR &amp; Print &rarr;</button>
+                    </div>
                     <div id="upi-verify-err" class="hidden text-[11px] font-bold text-[#E5484D]"></div>
                   </div>
                   <div id="payment-error-box" class="hidden rounded-xl bg-[#E5484D]/10 border border-[#E5484D]/35 px-3 py-2.5 text-xs space-y-2">
-                    <div class="font-bold text-[#E5484D]">Payment was not verified &mdash; your documents and settings are kept intact. Please enter your UTR or pay in-store below.</div>
+                    <div class="font-bold text-[#E5484D]">Payment was not confirmed &mdash; your documents and settings are kept intact. Retry an app above or pay in-store below.</div>
                     <button type="button" onclick="retryFailedPayment()" class="rounded-full bg-[#E5484D] text-white px-4 py-1.5 text-[11px] font-bold">Retry Payment &rarr;</button>
                   </div>
                   <div class="flex flex-col sm:flex-row gap-2">
-                    <button type="button" onclick="completeOrder('UPI')" class="bp-btn-primary flex-1 text-xs sm:text-sm font-bold">
-                      Verify Payment (UTR) &amp; Print &rarr;
+                    <button type="button" onclick="completeOrder('IN_STORE')" class="bp-btn-amber flex-1 text-xs sm:text-sm font-extrabold">
+                      Pay In-Store / Counter Approval &rarr;
                     </button>
-                    <button type="button" onclick="completeOrder('IN_STORE')" class="rounded-full border-2 border-[#FFC928] bg-[#FFFDF2] text-[#19243A] px-4 py-2 text-xs font-extrabold hover:bg-[#FFF5CC]">
-                      Pay In-Store (Merchant Approval)
+                    <button type="button" onclick="toggleManualUtrBox()" class="rounded-full border border-[#E7ECF4] bg-[#F5F8FF] text-[#19243A] px-3.5 py-2 text-[11px] font-bold hover:border-[#2457E6]">
+                      Have UTR? Verify
                     </button>
                   </div>
                 </div>
@@ -3779,6 +3782,15 @@
       }
     }
 
+    function toggleManualUtrBox() {
+      const w = document.getElementById("upi-utr-manual-wrap");
+      if (!w) return;
+      w.classList.toggle("hidden");
+      if (!w.classList.contains("hidden")) {
+        document.getElementById("upi-utr-input")?.focus();
+      }
+    }
+
     function handleReturnFromUpiApp() {
       if (!document.hidden && state.pendingUpiApp) {
         const app = state.pendingUpiApp;
@@ -3787,11 +3799,12 @@
         if (note) {
           note.classList.remove("hidden");
           note.innerHTML = `
-            <div class="space-y-1.5">
-              <div><strong>Returned from ${escapeXml(app)}:</strong> Did your payment succeed?</div>
+            <div class="space-y-2">
+              <div><strong>Returned from ${escapeXml(app)}:</strong> Confirm payment status to proceed:</div>
               <div class="flex flex-wrap gap-1.5">
-                <button type="button" onclick="document.getElementById('upi-utr-input')?.focus()" class="px-2.5 py-1 rounded-full bg-[#16A36A] text-white font-bold text-[10px]">Confirmed &mdash; Enter 12-Digit UTR</button>
-                <button type="button" onclick="markUpiReturnedDeclined('${escapeXml(app)}','Declined or cancelled in payment app.')" class="px-2.5 py-1 rounded-full bg-[#E5484D] text-white font-bold text-[10px]">No / Declined</button>
+                <button type="button" onclick="completeOrder('IN_STORE')" class="px-3 py-1 rounded-full bg-[#16A36A] text-white font-bold text-[11px]">Paid &mdash; Request Store Approval &amp; Print</button>
+                <button type="button" onclick="toggleManualUtrBox()" class="px-3 py-1 rounded-full bg-[#2457E6] text-white font-bold text-[11px]">Enter UTR (Auto-Release)</button>
+                <button type="button" onclick="markUpiReturnedDeclined('${escapeXml(app)}','Declined or cancelled in payment app.')" class="px-3 py-1 rounded-full bg-[#E5484D] text-white font-bold text-[11px]">Declined / Failed</button>
               </div>
             </div>`;
         }
