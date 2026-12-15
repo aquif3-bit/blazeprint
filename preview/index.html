@@ -4,6 +4,12 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Blaze Print — Scan. Upload. Pay. Print.</title>
+  <link id="pwa-manifest-link" rel="manifest" href="/manifest.webmanifest" />
+  <link rel="icon" type="image/svg+xml" href="/icon.svg" />
+  <link rel="apple-touch-icon" href="/icon.svg" />
+  <meta name="theme-color" content="#2457E6" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
@@ -130,6 +136,46 @@
     .bp-stagger-3 { animation: bpStaggerIn 0.42s ease 0.27s both; }
     .bp-live-dot { animation: bpLivePulse 2s infinite; }
 
+    /* Kinetic Blaze Ambient Orbs, Sparks & Laser Scan Animations */
+    @keyframes bpBlazeDrift1 {
+      0%, 100% { transform: translate(0px, 0px) scale(1); }
+      33% { transform: translate(38px, -24px) scale(1.12); }
+      66% { transform: translate(-22px, 18px) scale(0.94); }
+    }
+    @keyframes bpBlazeDrift2 {
+      0%, 100% { transform: translate(0px, 0px) scale(1); }
+      40% { transform: translate(-42px, 26px) scale(1.15); }
+      75% { transform: translate(24px, -18px) scale(0.92); }
+    }
+    @keyframes bpEmberRise {
+      0% { transform: translateY(18px) translateX(0px) scale(0.7); opacity: 0; }
+      25% { opacity: 0.85; }
+      75% { opacity: 0.65; }
+      100% { transform: translateY(-58px) translateX(14px) scale(1.15); opacity: 0; }
+    }
+    @keyframes bpScanBeam {
+      0%, 100% { transform: translateY(4px); opacity: 0.85; }
+      50% { transform: translateY(96px); opacity: 1; }
+    }
+    @keyframes bpShimmerSweep {
+      0% { transform: translateX(-120%) skewX(-18deg); }
+      60%, 100% { transform: translateX(220%) skewX(-18deg); }
+    }
+    .bp-blaze-orb-1 { animation: bpBlazeDrift1 9s ease-in-out infinite; }
+    .bp-blaze-orb-2 { animation: bpBlazeDrift2 11s ease-in-out infinite; }
+    .bp-ember { animation: bpEmberRise 4.2s ease-in-out infinite; }
+    .bp-scan-beam { animation: bpScanBeam 2.6s ease-in-out infinite; }
+    .bp-shimmer-wrap { position: relative; overflow: hidden; }
+    .bp-shimmer-wrap::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      width: 45%;
+      background: linear-gradient(90deg, transparent, rgba(255,255,255,0.45), transparent);
+      animation: bpShimmerSweep 3.8s ease-in-out infinite;
+      pointer-events: none;
+    }
+
     @media (min-width: 720px) {
       .split-customer {
         display: grid;
@@ -158,6 +204,10 @@
         <button id="header-signup-btn" type="button" onclick="openLoginModal('signup')" class="hidden px-3 py-1.5 rounded-full bg-[#FFC928] text-[#19243A] hover:brightness-105 text-xs font-extrabold whitespace-nowrap shadow-sm">
           Register Shop
         </button>
+        <button id="header-install-app-btn" type="button" onclick="triggerInstallWebApp()" class="hidden px-3 sm:px-4 py-1.5 sm:py-2 rounded-full bg-[#FFC928] text-[#19243A] hover:brightness-105 text-xs font-extrabold whitespace-nowrap shadow-sm inline-flex items-center gap-1.5">
+          <svg class="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2.3" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M10.5 1.5H8.25A2.25 2.25 0 006 3.75v16.5a2.25 2.25 0 002.25 2.25h7.5A2.25 2.25 0 0018 20.25V3.75a2.25 2.25 0 00-2.25-2.25H13.5m-3 0V3h3V1.5m-3 0h3m-3 18.75h3"/></svg>
+          <span id="header-install-app-lbl">Add to Phone</span>
+        </button>
         <button id="header-dashboard-btn" type="button" onclick="openAdminPortal()" class="hidden px-3 py-1.5 rounded-full border border-[#2457E6]/30 bg-[#F5F8FF] text-xs font-bold text-[#2457E6] whitespace-nowrap">
           Dashboard &rarr;
         </button>
@@ -178,87 +228,113 @@
 
   <main id="app-shell" class="mx-auto max-w-6xl px-2.5 sm:px-6 py-2.5 sm:py-4 pb-24 sm:pb-6 space-y-3 sm:space-y-5 transition-all">
     <!-- ==================== -1. USER HOMEPAGE (/) ==================== -->
-    <div id="screen-home" class="hidden space-y-4 sm:space-y-6 fade-in">
-      <!-- Animated Blaze Print Intro Hero -->
-      <section class="bp-hero rounded-[22px] sm:rounded-[26px] p-5 sm:p-8 text-white shadow-xl relative overflow-hidden">
-        <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-center relative z-10">
-          <div class="lg:col-span-7 space-y-3">
-            <div class="inline-flex items-center gap-2 rounded-full bg-white/15 px-3 py-1 text-xs font-bold">
-              <span class="h-2.5 w-2.5 rounded-full bg-[#16A36A] bp-live-dot"></span>
-              <span>Zero-Storage Smart QR Printing Network</span>
+    <div id="screen-home" class="hidden space-y-5 sm:space-y-7 fade-in">
+      <!-- Kinetic Blaze Animated Hero -->
+      <section class="bp-hero rounded-[24px] sm:rounded-[30px] p-5 sm:p-9 text-white shadow-2xl relative overflow-hidden">
+        <!-- Drifting Blaze Orbs & Ember Particles -->
+        <div class="pointer-events-none absolute -top-20 -left-16 h-64 w-64 rounded-full bg-[#4D8BFF]/35 blur-3xl bp-blaze-orb-1"></div>
+        <div class="pointer-events-none absolute -bottom-24 -right-12 h-72 w-72 rounded-full bg-[#FFC928]/25 blur-3xl bp-blaze-orb-2"></div>
+        <div class="pointer-events-none absolute top-1/3 right-1/3 h-40 w-40 rounded-full bg-[#06B6D4]/20 blur-2xl bp-blaze-orb-1" style="animation-delay:-3s"></div>
+        <span class="pointer-events-none absolute bottom-10 left-1/4 h-2 w-2 rounded-full bg-[#FFC928] bp-ember"></span>
+        <span class="pointer-events-none absolute bottom-14 left-1/2 h-1.5 w-1.5 rounded-full bg-white/80 bp-ember" style="animation-delay:1.1s"></span>
+        <span class="pointer-events-none absolute bottom-8 right-1/3 h-2 w-2 rounded-full bg-[#FFC928]/90 bp-ember" style="animation-delay:2.2s"></span>
+        <span class="pointer-events-none absolute bottom-12 right-16 h-1.5 w-1.5 rounded-full bg-[#4D8BFF] bp-ember" style="animation-delay:0.6s"></span>
+
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-center relative z-10">
+          <div class="lg:col-span-7 space-y-3.5">
+            <div class="inline-flex items-center gap-2 rounded-full bg-white/15 backdrop-blur px-3.5 py-1 text-xs font-bold border border-white/15">
+              <span class="h-2 w-2 rounded-full bg-[#FFC928] bp-live-dot"></span>
+              <span>Private &middot; Instant &middot; Zero Files Stored</span>
             </div>
-            <h1 class="text-2xl sm:text-4xl font-extrabold tracking-tight leading-tight">
-              Scan. Upload. Pay. Collect.
-              <span class="block text-[#FFC928]">Your Documents Never Stay Saved.</span>
+            <h1 class="text-2xl sm:text-4xl lg:text-[42px] font-extrabold tracking-tight leading-[1.12]">
+              Fast QR Smart Printing.
+              <span class="block text-[#FFC928]">Only You &amp; Your Paper.</span>
             </h1>
-            <p class="text-xs sm:text-sm text-blue-100 leading-relaxed max-w-2xl">
-              Walk up to any Blaze Print store or find one near you below. Upload PDFs, Word files, Aadhaar cards, or auto-cropped Passport Photos right from your phone &mdash; print jobs dispatch directly and self-delete immediately after printing.
+            <p class="text-xs sm:text-base text-blue-100 leading-relaxed max-w-xl">
+              Skip WhatsApp and email transfers forever. Upload PDFs, Aadhaar cards, or auto-cropped Passport Photos right from your phone&mdash;prints start immediately and erase automatically.
             </p>
-            <div class="flex flex-wrap items-center gap-2.5 pt-1">
-              <button type="button" onclick="locateNearbyShops()" class="bp-btn-amber px-5 py-2.5 text-xs sm:text-sm font-extrabold inline-flex items-center gap-2">
+            <div class="flex flex-wrap items-center gap-3 pt-1">
+              <button type="button" onclick="locateNearbyShops()" class="bp-btn-amber bp-shimmer-wrap px-6 py-3 text-xs sm:text-sm font-extrabold inline-flex items-center gap-2 shadow-lg">
                 <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 10.5a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" d="M19.5 10.5c0 7.142-7.5 11.25-7.5 11.25S4.5 17.642 4.5 10.5a7.5 7.5 0 1115 0z"/></svg>
-                Locate Blaze Prints Nearby
+                Find Blaze Store Near You
               </button>
-              <button type="button" onclick="openLoginModal('signup')" class="rounded-full bg-white text-[#19243A] hover:bg-[#F5F8FF] px-5 py-2.5 text-xs sm:text-sm font-extrabold min-h-[44px] inline-flex items-center gap-1.5 shadow">
-                Register Your Shop (Sign Up) &rarr;
-              </button>
-              <a href="/admin" onclick="navigateToAdmin(event)" class="rounded-full border border-white/35 bg-white/10 hover:bg-white/20 px-4 py-2.5 text-xs font-bold text-white min-h-[44px] inline-flex items-center">
-                Shop / Admin Login
+              <a href="#home-how-it-works" class="rounded-full border border-white/30 bg-white/10 hover:bg-white/20 px-5 py-3 text-xs sm:text-sm font-bold text-white inline-flex items-center transition-colors">
+                See How It Works &darr;
               </a>
             </div>
           </div>
 
-          <!-- Animated How-It-Works 3-Step Strip -->
-          <div class="lg:col-span-5 grid grid-cols-1 gap-2.5 bp-hero-float">
-            <div class="bp-stagger-1 rounded-2xl bg-white/12 backdrop-blur border border-white/20 p-3 flex items-center gap-3">
-              <span class="h-9 w-9 rounded-xl bg-[#FFC928] text-[#19243A] font-extrabold text-sm flex items-center justify-center shrink-0">1</span>
-              <div class="text-xs">
-                <div class="font-extrabold text-white">Find Nearby Store or Scan QR</div>
-                <div class="text-blue-100">Zero customer account required &mdash; instant browser access.</div>
+          <!-- Animated Kinetic Smart-Print Visual Card -->
+          <div class="lg:col-span-5 bp-hero-float">
+            <div class="rounded-[24px] bg-white/12 backdrop-blur-md border border-white/20 p-4 sm:p-5 shadow-2xl space-y-3">
+              <div class="flex items-center justify-between text-xs">
+                <span class="font-extrabold tracking-wide text-[#FFC928] uppercase">Instant Print Pipeline</span>
+                <span class="px-2.5 py-0.5 rounded-full bg-[#16A36A] text-white font-bold text-[10px]">Zero Storage</span>
               </div>
-            </div>
-            <div class="bp-stagger-2 rounded-2xl bg-white/12 backdrop-blur border border-white/20 p-3 flex items-center gap-3">
-              <span class="h-9 w-9 rounded-xl bg-white text-[#2457E6] font-extrabold text-sm flex items-center justify-center shrink-0">2</span>
-              <div class="text-xs">
-                <div class="font-extrabold text-white">Live Preview, Aadhaar &amp; Passport Studio</div>
-                <div class="text-blue-100">Choose B&amp;W, Colour, copies, pages, or 3/6/9 photo grids.</div>
+
+              <!-- Animated Document Scan & Purge Visual -->
+              <div class="relative rounded-2xl bg-white text-[#19243A] p-3.5 overflow-hidden shadow-inner h-32 flex items-center gap-3.5">
+                <div class="relative h-24 w-20 rounded-xl border border-[#E7ECF4] bg-[#F5F8FF] p-2 shrink-0 overflow-hidden">
+                  <div class="h-2 w-10 rounded bg-[#2457E6]/30 mb-1.5"></div>
+                  <div class="h-1.5 w-14 rounded bg-[#718096]/25 mb-1"></div>
+                  <div class="h-1.5 w-12 rounded bg-[#718096]/25 mb-2"></div>
+                  <div class="h-8 w-full rounded bg-[#FFC928]/25 border border-[#FFC928]/50"></div>
+                  <div class="bp-scan-beam absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-transparent via-[#2457E6] to-transparent shadow-[0_0_10px_#2457E6]"></div>
+                </div>
+                <div class="space-y-1.5 text-xs min-w-0">
+                  <div class="font-extrabold text-[#19243A]">Direct Print Dispatch</div>
+                  <div class="text-[11px] text-[#718096] leading-snug">Files stream directly to the shop printer&mdash;never saved on any computer or phone.</div>
+                  <div class="inline-flex items-center gap-1.5 text-[11px] font-bold text-[#16A36A]">
+                    <span class="h-2 w-2 rounded-full bg-[#16A36A]"></span>
+                    Auto-deleted after completion
+                  </div>
+                </div>
               </div>
-            </div>
-            <div class="bp-stagger-3 rounded-2xl bg-white/12 backdrop-blur border border-white/20 p-3 flex items-center gap-3">
-              <span class="h-9 w-9 rounded-xl bg-[#16A36A] text-white font-extrabold text-sm flex items-center justify-center shrink-0">3</span>
-              <div class="text-xs">
-                <div class="font-extrabold text-white">UPI Pay &amp; Automatic File Purge</div>
-                <div class="text-blue-100">Collect crisp prints while files erase immediately from memory.</div>
+
+              <!-- Compact Animated 3-Step Indicators -->
+              <div class="grid grid-cols-3 gap-2 text-center text-[11px] font-bold">
+                <div class="bp-stagger-1 rounded-xl bg-white/10 border border-white/15 py-2 px-1">
+                  <div class="text-[#FFC928] text-xs font-extrabold">01</div>
+                  <div>Scan Store</div>
+                </div>
+                <div class="bp-stagger-2 rounded-xl bg-white/10 border border-white/15 py-2 px-1">
+                  <div class="text-[#FFC928] text-xs font-extrabold">02</div>
+                  <div>Preview &amp; Pay</div>
+                </div>
+                <div class="bp-stagger-3 rounded-xl bg-white/10 border border-white/15 py-2 px-1">
+                  <div class="text-[#16A36A] text-xs font-extrabold">03</div>
+                  <div>Collect Prints</div>
+                </div>
               </div>
             </div>
           </div>
         </div>
       </section>
 
-      <!-- Real-Time Registered Stores Directory & Nearby Geo-Locator -->
-      <section id="nearby-locator-section" class="bp-card p-4 sm:p-5 space-y-4">
-        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[#E7ECF4] pb-3">
+      <!-- Real-Time Nearby Store Locator -->
+      <section id="nearby-locator-section" class="bp-card p-4 sm:p-6 space-y-4">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[#E7ECF4] pb-3.5">
           <div>
             <div class="flex items-center gap-2">
               <span class="h-2.5 w-2.5 rounded-full bg-[#16A36A] bp-live-dot"></span>
-              <span id="home-live-count" class="text-xs font-extrabold uppercase tracking-wider text-[#2457E6]">Live Directory &middot; Syncing...</span>
+              <span id="home-live-count" class="text-xs font-extrabold uppercase tracking-wider text-[#2457E6]">Partner Print Stores</span>
             </div>
-            <h2 class="text-lg sm:text-xl font-extrabold text-[#19243A]">Locate Blaze Prints Nearby</h2>
-            <p class="text-xs text-[#718096]">Real-time list of registered Blaze Print partner stores. Tap a store to open its printing counter immediately.</p>
+            <h2 class="text-lg sm:text-2xl font-extrabold text-[#19243A]">Locate Blaze Prints Nearby</h2>
+            <p class="text-xs sm:text-sm text-[#718096]">Select any print shop below to upload documents, Aadhaar, or passport photos instantly.</p>
           </div>
           <div class="flex flex-wrap items-center gap-2">
-            <button type="button" onclick="locateNearbyShops()" class="px-4 py-2 rounded-full bg-[#2457E6] text-white text-xs font-bold hover:bg-[#183B9A] inline-flex items-center gap-1.5">
+            <button type="button" onclick="locateNearbyShops()" class="px-4 py-2.5 rounded-full bg-[#2457E6] text-white text-xs font-bold hover:bg-[#183B9A] inline-flex items-center gap-1.5 shadow-sm">
               <span>Use My GPS Location</span>
             </button>
-            <button type="button" id="home-map-toggle-btn" onclick="toggleHomeNearbyMap()" class="px-4 py-2 rounded-full border border-[#E7ECF4] bg-[#F5F8FF] text-[#19243A] text-xs font-bold">
+            <button type="button" id="home-map-toggle-btn" onclick="toggleHomeNearbyMap()" class="px-4 py-2.5 rounded-full border border-[#E7ECF4] bg-[#F5F8FF] text-[#19243A] text-xs font-bold hover:border-[#2457E6]">
               Show Map View
             </button>
           </div>
         </div>
 
         <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
-          <input id="home-shop-search" type="search" oninput="renderHomePage()" placeholder="Search by shop name, city, or street address..." class="flex-1 rounded-full border border-[#E7ECF4] bg-[#F5F8FF] px-4 py-2.5 text-xs sm:text-sm font-semibold text-[#19243A]" />
-          <div id="home-geo-status" class="text-xs font-semibold text-[#718096] px-2">Showing all registered stores (sorted in real time)</div>
+          <input id="home-shop-search" type="search" oninput="renderHomePage()" placeholder="Search by shop name, area, or city..." class="flex-1 rounded-full border border-[#E7ECF4] bg-[#F5F8FF] px-4 py-2.5 text-xs sm:text-sm font-semibold text-[#19243A]" />
+          <div id="home-geo-status" class="text-xs font-semibold text-[#718096] px-2">Showing available partner stores</div>
         </div>
 
         <!-- Optional Interactive Nearby Stores Map -->
@@ -266,27 +342,44 @@
           <div id="home-nearby-map" class="h-64 sm:h-72 w-full z-10"></div>
         </div>
 
-        <!-- Real-Time Store Cards -->
-        <div id="home-shops-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3"></div>
+        <!-- Store Cards Grid -->
+        <div id="home-shops-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5"></div>
       </section>
 
-      <!-- Shop Owner Registration Callout on Homepage -->
-      <section id="home-signup-cta" class="bp-card p-5 sm:p-6 bg-gradient-to-r from-[#0F2B6B] via-[#183B9A] to-[#2457E6] text-white flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 border-0">
-        <div class="space-y-1 max-w-2xl">
-          <span class="inline-block px-2.5 py-0.5 rounded-full bg-[#FFC928] text-[#19243A] text-[11px] font-extrabold uppercase tracking-wider">Own a Print Shop or Cyber Cafe?</span>
-          <h3 class="text-base sm:text-xl font-extrabold">Sign Up Your Shop &amp; Get Your Custom URL + QR Poster</h3>
-          <p class="text-xs sm:text-sm text-blue-100 leading-relaxed">
-            Pin your optional shop location so nearby customers find you instantly, accept QR uploads &amp; UPI payments, and connect Windows, macOS, or Linux printers with one install/uninstall script.
-          </p>
+      <!-- Clean Customer Feature Highlights -->
+      <section id="home-how-it-works" class="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+        <div class="bp-card p-4 sm:p-5 space-y-2 hover:-translate-y-0.5 transition-transform">
+          <div class="h-10 w-10 rounded-2xl bg-[#2457E6]/10 text-[#2457E6] flex items-center justify-center font-extrabold">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/></svg>
+          </div>
+          <h3 class="text-sm sm:text-base font-extrabold text-[#19243A]">100% Zero-Storage Privacy</h3>
+          <p class="text-xs text-[#718096] leading-relaxed">Never share Aadhaar cards or private PDFs over WhatsApp or Email. Your files go straight to the paper tray and delete automatically.</p>
         </div>
-        <div class="flex flex-wrap gap-2 shrink-0">
-          <button type="button" onclick="openLoginModal('signup')" class="bp-btn-amber px-5 py-2.5 text-xs sm:text-sm font-extrabold">
-            Register New Shop &rarr;
-          </button>
-          <a href="/admin" onclick="navigateToAdmin(event)" class="rounded-full border border-white/35 bg-white/10 hover:bg-white/20 px-4 py-2.5 text-xs font-bold text-white min-h-[44px] inline-flex items-center">
-            Admin Login
-          </a>
+        <div class="bp-card p-4 sm:p-5 space-y-2 hover:-translate-y-0.5 transition-transform">
+          <div class="h-10 w-10 rounded-2xl bg-[#FFF5CC] text-[#B45309] flex items-center justify-center font-extrabold">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3.75 13.5l10.5-11.25L12 10.5h8.25L9.75 21.75 12 13.5H3.75z"/></svg>
+          </div>
+          <h3 class="text-sm sm:text-base font-extrabold text-[#19243A]">Docs, Aadhaar &amp; Passport Studio</h3>
+          <p class="text-xs text-[#718096] leading-relaxed">Print PDFs, Word, Excel, PowerPoint, unlock e-Aadhaar locally, or auto-crop Passport Photos in crisp 3, 6, or 9 sheet layouts.</p>
         </div>
+        <div class="bp-card p-4 sm:p-5 space-y-2 hover:-translate-y-0.5 transition-transform">
+          <div class="h-10 w-10 rounded-2xl bg-[#16A36A]/10 text-[#16A36A] flex items-center justify-center font-extrabold">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+          </div>
+          <h3 class="text-sm sm:text-base font-extrabold text-[#19243A]">No App. Instant UPI Checkout.</h3>
+          <p class="text-xs text-[#718096] leading-relaxed">Open right in your phone browser, preview pages live before paying, and pay directly via PhonePe, Google Pay, or Paytm.</p>
+        </div>
+      </section>
+
+      <!-- Single Subtle Print-Shop Registration Option at Very Bottom -->
+      <section id="home-signup-cta" class="bp-card p-4 sm:p-5 bg-gradient-to-r from-[#F5F8FF] to-white flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+        <div class="space-y-0.5">
+          <div class="text-sm font-extrabold text-[#19243A]">Own a Print Shop?</div>
+          <p class="text-xs text-[#718096]">Set up QR smart printing for walk-in customers in minutes.</p>
+        </div>
+        <button type="button" onclick="openLoginModal('signup')" class="bp-btn-primary px-5 py-2 text-xs font-bold shrink-0">
+          Register a Shop &rarr;
+        </button>
       </section>
     </div>
 
@@ -1514,6 +1607,27 @@
           <button type="button" onclick="toggleMobilePreview(false)" class="px-4 py-1.5 rounded-full border border-[#E7ECF4] bg-[#F5F8FF] text-xs font-bold text-[#19243A]">Close Preview</button>
         </div>
       </div>
+    </div>
+  </div>
+
+  <!-- ADD TO PHONE / INSTALL WEB APP GUIDE MODAL -->
+  <div id="install-app-modal" onclick="if(event.target===this) closeInstallAppModal()" class="hidden fixed inset-0 z-[75] bg-[#19243A]/55 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bp-card w-full max-w-sm p-5 space-y-3.5 fade-in">
+      <div class="flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2.5">
+          <div class="h-10 w-10 rounded-xl overflow-hidden shrink-0 shadow-sm"><img src="/icon.svg" alt="Blaze Print" class="h-full w-full" /></div>
+          <div>
+            <h3 id="install-app-title" class="text-sm font-extrabold text-[#19243A]">Add Blaze Print to Phone</h3>
+            <p id="install-app-sub" class="text-[11px] text-[#718096]">Install as an instant web app shortcut</p>
+          </div>
+        </div>
+        <button type="button" onclick="closeInstallAppModal()" class="text-[#718096] font-bold px-2 py-1">X</button>
+      </div>
+      <div id="install-app-status" class="rounded-2xl border border-[#2457E6]/20 bg-[#F5F8FF] p-3 text-xs text-[#19243A] space-y-2">
+        <div><strong>Android (Chrome):</strong> Tap the browser menu (<strong>&vellip;</strong>) at the top right &rarr; tap <strong>Add to Home screen</strong> or <strong>Install app</strong>.</div>
+        <div><strong>iPhone / iPad (Safari):</strong> Tap the <strong>Share</strong> icon at the bottom bar &rarr; scroll and tap <strong>Add to Home Screen</strong>.</div>
+      </div>
+      <button type="button" onclick="closeInstallAppModal()" class="bp-btn-primary w-full text-xs font-bold">Got It</button>
     </div>
   </div>
 
@@ -2985,14 +3099,13 @@
         enriched.sort((a, b) => (a.distKm ?? 999999) - (b.distKm ?? 999999));
       }
       if (countEl) {
-        countEl.textContent = `Live Registered Stores (${SHOPS.length}) · ${state.cloudSyncStatus || "Synced"}`;
+        countEl.textContent = `${list.length} Partner Print Store${list.length === 1 ? "" : "s"}`;
       }
       if (!enriched.length) {
-        grid.innerHTML = `<div class="md:col-span-2 lg:col-span-3 rounded-2xl border border-[#E7ECF4] bg-[#F5F8FF] p-6 text-center text-xs text-[#718096]">No matching stores found. Try clearing your search or register a new shop!</div>`;
+        grid.innerHTML = `<div class="md:col-span-2 lg:col-span-3 rounded-2xl border border-[#E7ECF4] bg-[#F5F8FF] p-6 text-center text-xs text-[#718096]">No matching print stores found. Try clearing your search.</div>`;
         return;
       }
       grid.innerHTML = enriched.map(({ shop: s, hasCoords, distKm }) => {
-        const customUrl = getShopCustomUrl(s);
         const paused = isShopPaused(s);
         const distText = distKm !== null
           ? (distKm < 1 ? `${Math.round(distKm * 1000)} m away` : `${distKm.toFixed(1)} km away`)
@@ -3001,7 +3114,7 @@
           ? `https://www.google.com/maps/search/?api=1&query=${s.lat},${s.lng}`
           : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent((s.name || "") + " " + (s.address || ""))}`;
         return `
-          <div class="bp-card p-4 flex flex-col justify-between gap-3 hover:shadow-md transition-all">
+          <div class="bp-card p-4 flex flex-col justify-between gap-3 hover:shadow-lg hover:-translate-y-0.5 transition-all">
             <div class="space-y-2.5">
               <div class="flex items-start justify-between gap-2">
                 <div class="flex items-center gap-2.5 min-w-0">
@@ -3014,18 +3127,17 @@
                   </div>
                 </div>
                 <span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold shrink-0 ${paused ? "bg-[#E5484D]/15 text-[#E5484D]" : s.printerOnline ? "bg-[#16A36A]/15 text-[#16A36A]" : "bg-[#FFF5CC] text-[#B45309]"}">
-                  ${paused ? "Paused" : s.printerOnline ? "Printer Online" : "Ready"}
+                  ${paused ? "Paused" : s.printerOnline ? "Printer Online" : "Open"}
                 </span>
               </div>
-              <div class="flex flex-wrap items-center gap-1.5 text-[11px]">
+              <div class="flex flex-wrap items-center justify-between gap-1.5 text-[11px]">
                 <span class="px-2.5 py-0.5 rounded-full bg-[#F5F8FF] border border-[#E7ECF4] font-bold text-[#2457E6]">${distText}</span>
-                <span class="px-2 py-0.5 rounded-full bg-[#F5F8FF] text-[#718096] font-semibold">/${escapeXml(s.slug)}</span>
-                <span class="text-[#718096]">B&amp;W &#8377;${s.rates?.a4Bw ?? 1}/pg &middot; Colour &#8377;${s.rates?.a4Color ?? 5}/pg</span>
+                <span class="text-[#718096] font-semibold">From &#8377;${s.rates?.a4Bw ?? 1}/pg</span>
               </div>
             </div>
             <div class="flex items-center gap-2 pt-2 border-t border-[#E7ECF4]">
               <a href="/${escapeXml(s.slug)}" onclick="event.preventDefault(); switchShopAndPreview('${escapeXml(s.slug)}')" class="bp-btn-primary flex-1 text-xs font-bold flex items-center justify-center px-3">
-                Open Print Store &rarr;
+                Print Here &rarr;
               </a>
               <a href="${mapsHref}" target="_blank" rel="noopener" class="px-3 py-2.5 rounded-full border border-[#E7ECF4] bg-[#F5F8FF] text-xs font-bold text-[#19243A] hover:border-[#2457E6] shrink-0">
                 Directions
@@ -3439,12 +3551,28 @@
       const backBtn = document.getElementById("header-back-btn");
       const signOutBtn = document.getElementById("header-signout-btn");
       const loginIconBtn = document.getElementById("header-login-btn");
+      const installHdrBtn = document.getElementById("header-install-app-btn");
+      const installHdrLbl = document.getElementById("header-install-app-lbl");
+      const manifestLink = document.getElementById("pwa-manifest-link");
       const isLoggedAdmin = state.role === "shop" || state.role === "master";
-      if (signupHdrBtn) signupHdrBtn.classList.toggle("hidden", v !== "home");
-      if (dashHdrBtn) dashHdrBtn.classList.toggle("hidden", !isLoggedAdmin || (v === "shop" || v === "master"));
+      if (signupHdrBtn) signupHdrBtn.classList.add("hidden");
+      if (installHdrBtn) {
+        const isStandalone = window.matchMedia && window.matchMedia("(display-mode: standalone)").matches;
+        installHdrBtn.classList.toggle("hidden", isStandalone || (v !== "home" && v !== "customer"));
+      }
+      if (installHdrLbl) {
+        installHdrLbl.textContent = v === "customer" ? "Save Store App" : "Add to Phone";
+      }
+      if (manifestLink) {
+        manifestLink.setAttribute(
+          "href",
+          v === "customer" ? `/api/manifest?slug=${encodeURIComponent(getShop().slug)}` : "/manifest.webmanifest"
+        );
+      }
+      if (dashHdrBtn) dashHdrBtn.classList.toggle("hidden", v === "home" || !isLoggedAdmin || (v === "shop" || v === "master"));
       if (backBtn) backBtn.classList.toggle("hidden", v !== "shop");
       if (signOutBtn) signOutBtn.classList.toggle("hidden", v !== "shop" && v !== "master");
-      if (loginIconBtn) loginIconBtn.classList.toggle("hidden", v === "login" || v === "shop" || v === "master");
+      if (loginIconBtn) loginIconBtn.classList.toggle("hidden", v === "home" || v === "login" || v === "shop" || v === "master");
       if (v === "home") renderHomePage();
       if (v === "shop") renderShopDashboard();
       if (v === "master") renderMasterCenter();
@@ -4498,6 +4626,37 @@ if (Get-Command Get-Printer -ErrorAction SilentlyContinue) { Get-Printer | Selec
       if (keyEl) keyEl.value = state.platform.supabaseAnonKey || "";
       const sbBadge = document.getElementById("m-sync-badge");
       if (sbBadge) sbBadge.textContent = state.cloudSyncStatus || "Checking Supabase...";
+    }
+
+    let deferredInstallPrompt = null;
+    if ("serviceWorker" in navigator) {
+      navigator.serviceWorker.register("/sw.js").catch(() => {});
+    }
+    window.addEventListener("beforeinstallprompt", (e) => {
+      e.preventDefault();
+      deferredInstallPrompt = e;
+    });
+    async function triggerInstallWebApp() {
+      const shop = getShop();
+      const isStoreView = state.view === "customer";
+      const titleEl = document.getElementById("install-app-title");
+      const subEl = document.getElementById("install-app-sub");
+      if (titleEl) titleEl.textContent = isStoreView ? `Save ${shop.name} to Phone` : "Add Blaze Print to Phone";
+      if (subEl) subEl.textContent = isStoreView ? `Installs a home-screen web app shortcut straight to /${shop.slug}` : "Install as an instant web app shortcut";
+      if (deferredInstallPrompt) {
+        try {
+          deferredInstallPrompt.prompt();
+          const choice = await deferredInstallPrompt.userChoice;
+          deferredInstallPrompt = null;
+          if (choice && choice.outcome === "accepted") return;
+        } catch {}
+      }
+      const modal = document.getElementById("install-app-modal");
+      if (modal) modal.classList.remove("hidden");
+    }
+    function closeInstallAppModal() {
+      const modal = document.getElementById("install-app-modal");
+      if (modal) modal.classList.add("hidden");
     }
 
     hydrateState();

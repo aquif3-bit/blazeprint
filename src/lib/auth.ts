@@ -278,9 +278,9 @@ export function getSeedPlatformState(): PlatformState {
 
 function cleanTextMojibake(val: string | undefined | null): string {
   return String(val || "")
-    .replace(/â€”/g, "—")
-    .replace(/â€“/g, "–")
-    .replace(/â€¢/g, "•")
+    .replace(/â[\u0080€]\u0094|â€”/g, "—")
+    .replace(/â[\u0080€]\u0093|â€“/g, "–")
+    .replace(/â[\u0080€]\u00a2|â€¢/g, "•")
     .replace(/â‚¹/g, "₹")
     .replace(/Â·/g, "·")
     .replace(/â†’/g, "→");

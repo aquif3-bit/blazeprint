@@ -1,0 +1,19 @@
+{
+  "name": "Blaze Print — Smart QR Printing",
+  "short_name": "Blaze Print",
+  "description": "Zero-storage QR smart document, Aadhaar, and Passport Photo printing.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#F5F8FF",
+  "theme_color": "#2457E6",
+  "orientation": "portrait-primary",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
